@@ -1,0 +1,44 @@
+
+# Compiled binaries and build artifacts
+/build/
+/bin/
+*.o
+*.a
+*.so
+*.out
+*.exe
+
+# Runtime logs
+/logs/*
+!/logs/.gitkeep
+
+# Exchange runtime data
+/data/journal/*
+!/data/journal/.gitkeep
+/data/snapshots/*
+!/data/snapshots/.gitkeep
+
+# Temporary and backup files
+*.tmp
+*.swp
+*.swo
+*~
+*.bak
+core
+core.*
+
+# IDE and editor files
+.vscode/
+.idea/
+*.code-workspace
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+
+# Python tooling (if used for analysis or benchmarking)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
