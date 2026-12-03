@@ -7,12 +7,10 @@ namespace exchange
     struct Order
     {
         OrderId id;
-
         ClientId client_id;
         ClientRequestId client_request_id;
 
         InstrumentId instrument_id;
-
         OrderSide side;
         OrderType type;
 
@@ -22,8 +20,5 @@ namespace exchange
         Quantity remaining_quantity;
 
         OrderStatus status;
-
-        EventSequence priority_sequence;
     };
-
 }

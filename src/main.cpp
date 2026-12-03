@@ -1,6 +1,7 @@
 #include <iostream>
 
-int main() {
+int main()
+{
     std::cout << "========================================\n";
     std::cout << "     Mini Electronic Trading Exchange\n";
     std::cout << "========================================\n";

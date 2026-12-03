@@ -1,13 +1,10 @@
-
 #include "order_book.h"
-
 #include <iterator>
 #include <limits>
 #include <utility>
 
 namespace exchange
 {
-
     bool OrderBook::add_order(Order order)
     {
         if (order.type != OrderType::Limit ||
@@ -15,10 +12,8 @@ namespace exchange
             *order.limit_price <= 0 ||
             order.remaining_quantity == 0 ||
             order.original_quantity < order.remaining_quantity ||
-            (order.status != OrderStatus::Open &&
-             order.status != OrderStatus::PartiallyFilled) ||
-            (order.side != OrderSide::Buy &&
-             order.side != OrderSide::Sell) ||
+            (order.status != OrderStatus::Open && order.status != OrderStatus::PartiallyFilled) ||
+            (order.side != OrderSide::Buy && order.side != OrderSide::Sell) ||
             order_index_.contains(order.id))
         {
             return false;
@@ -261,211 +256,114 @@ namespace exchange
     OrderModificationResult OrderBook::modify_order(
         OrderId order_id,
         Price new_price,
-        Quantity new_total_quantity,
-        EventSequence new_priority_sequence)
+        Quantity new_total_quantity)
     {
         auto index_it = order_index_.find(order_id);
 
-        if (index_it == order_index_.end() || new_price <= 0 ||
-            new_total_quantity == 0)
-        {
+        if (index_it == order_index_.end() || new_price <= 0 || new_total_quantity == 0)
             return OrderModificationResult::Rejected;
-        }
 
         OrderLocation &location = index_it->second;
         Order &order = *location.order_iterator;
+        const Quantity already_filled = order.original_quantity - order.remaining_quantity;
 
-        const Quantity already_filled =
-            order.original_quantity - order.remaining_quantity;
-
-        if (new_total_quantity < already_filled)
-        {
+        if (new_total_quantity <= already_filled)
             return OrderModificationResult::Rejected;
-        }
 
-        // The requested total equals the already-filled quantity.
-        // There is no remaining quantity, so remove the order.
-        if (new_total_quantity == already_filled)
-        {
-            if (already_filled == 0)
-                return OrderModificationResult::Rejected;
-
-            return remove_order(order_id) ? OrderModificationResult::Removed : OrderModificationResult::Rejected;
-        }
-
-        const Quantity new_remaining_quantity = new_total_quantity - already_filled;
-
-        const Quantity old_remaining_quantity = order.remaining_quantity;
-
+        const Quantity new_remaining = new_total_quantity - already_filled;
+        const Quantity old_remaining = order.remaining_quantity;
         const Price old_price = location.price;
         const OrderSide side = location.side;
-
         const bool price_changed = new_price != old_price;
-        const bool quantity_increased = new_remaining_quantity > old_remaining_quantity;
+        const bool quantity_increased = new_remaining > old_remaining;
 
-        const bool loses_priority = price_changed || quantity_increased;
-
-        if (!price_changed)
+        if (side == OrderSide::Buy)
         {
-            if (side == OrderSide::Buy)
+            auto old_level_it = bids_.find(old_price);
+            PriceLevel &old_level = old_level_it->second;
+
+            if (price_changed)
             {
-                auto level_it = bids_.find(old_price);
-                PriceLevel &level = level_it->second;
+                auto [new_level_it, inserted] = bids_.try_emplace(new_price);
+                PriceLevel &new_level = new_level_it->second;
 
-                if (new_remaining_quantity > old_remaining_quantity)
+                if (new_remaining > std::numeric_limits<Quantity>::max() - new_level.total_quantity)
                 {
-                    const Quantity increase =
-                        new_remaining_quantity - old_remaining_quantity;
-
-                    if (increase >
-                        std::numeric_limits<Quantity>::max() -
-                            level.total_quantity)
-                    {
-                        return OrderModificationResult::Rejected;
-                    }
-
-                    level.total_quantity += increase;
-                }
-                else
-                {
-                    level.total_quantity -=
-                        old_remaining_quantity - new_remaining_quantity;
+                    if (inserted && new_level.orders.empty())
+                        bids_.erase(new_level_it);
+                    return OrderModificationResult::Rejected;
                 }
 
-                if (loses_priority)
-                {
-                    level.orders.splice(
-                        level.orders.end(),
-                        level.orders,
-                        location.order_iterator);
-                }
+                new_level.orders.splice(new_level.orders.end(), old_level.orders, location.order_iterator);
+                old_level.total_quantity -= old_remaining;
+                new_level.total_quantity += new_remaining;
+                location.price = new_price;
+
+                if (old_level.orders.empty())
+                    bids_.erase(old_level_it);
             }
             else
             {
-                auto level_it = asks_.find(old_price);
-                PriceLevel &level = level_it->second;
-
-                if (new_remaining_quantity > old_remaining_quantity)
+                if (quantity_increased)
                 {
-                    const Quantity increase =
-                        new_remaining_quantity - old_remaining_quantity;
-
-                    if (increase >
-                        std::numeric_limits<Quantity>::max() -
-                            level.total_quantity)
-                    {
+                    const Quantity increase = new_remaining - old_remaining;
+                    if (increase > std::numeric_limits<Quantity>::max() - old_level.total_quantity)
                         return OrderModificationResult::Rejected;
-                    }
-
-                    level.total_quantity += increase;
+                    old_level.total_quantity += increase;
+                    old_level.orders.splice(old_level.orders.end(), old_level.orders, location.order_iterator);
                 }
                 else
                 {
-                    level.total_quantity -=
-                        old_remaining_quantity - new_remaining_quantity;
-                }
-
-                if (loses_priority)
-                {
-                    level.orders.splice(
-                        level.orders.end(),
-                        level.orders,
-                        location.order_iterator);
+                    old_level.total_quantity -= old_remaining - new_remaining;
                 }
             }
         }
         else
         {
-            // Create/find the destination level before modifying the
-            // existing level, so allocation failure cannot lose the order.
-            if (side == OrderSide::Buy)
-            {
-                auto [new_level_it, inserted] =
-                    bids_.try_emplace(new_price);
+            auto old_level_it = asks_.find(old_price);
+            PriceLevel &old_level = old_level_it->second;
 
+            if (price_changed)
+            {
+                auto [new_level_it, inserted] = asks_.try_emplace(new_price);
                 PriceLevel &new_level = new_level_it->second;
 
-                if (new_remaining_quantity >
-                    std::numeric_limits<Quantity>::max() -
-                        new_level.total_quantity)
+                if (new_remaining > std::numeric_limits<Quantity>::max() - new_level.total_quantity)
                 {
                     if (inserted && new_level.orders.empty())
-                    {
-                        bids_.erase(new_level_it);
-                    }
-
+                        asks_.erase(new_level_it);
                     return OrderModificationResult::Rejected;
                 }
 
-                auto old_level_it = bids_.find(old_price);
-                PriceLevel &old_level = old_level_it->second;
-
-                new_level.orders.splice(
-                    new_level.orders.end(),
-                    old_level.orders,
-                    location.order_iterator);
-
-                old_level.total_quantity -= old_remaining_quantity;
-                new_level.total_quantity += new_remaining_quantity;
-
+                new_level.orders.splice(new_level.orders.end(), old_level.orders, location.order_iterator);
+                old_level.total_quantity -= old_remaining;
+                new_level.total_quantity += new_remaining;
                 location.price = new_price;
 
                 if (old_level.orders.empty())
-                {
-                    bids_.erase(old_level_it);
-                }
+                    asks_.erase(old_level_it);
             }
             else
             {
-                auto [new_level_it, inserted] =
-                    asks_.try_emplace(new_price);
-
-                PriceLevel &new_level = new_level_it->second;
-
-                if (new_remaining_quantity >
-                    std::numeric_limits<Quantity>::max() -
-                        new_level.total_quantity)
+                if (quantity_increased)
                 {
-                    if (inserted && new_level.orders.empty())
-                    {
-                        asks_.erase(new_level_it);
-                    }
-
-                    return OrderModificationResult::Rejected;
+                    const Quantity increase = new_remaining - old_remaining;
+                    if (increase > std::numeric_limits<Quantity>::max() - old_level.total_quantity)
+                        return OrderModificationResult::Rejected;
+                    old_level.total_quantity += increase;
+                    old_level.orders.splice(old_level.orders.end(), old_level.orders, location.order_iterator);
                 }
-
-                auto old_level_it = asks_.find(old_price);
-                PriceLevel &old_level = old_level_it->second;
-
-                new_level.orders.splice(
-                    new_level.orders.end(),
-                    old_level.orders,
-                    location.order_iterator);
-
-                old_level.total_quantity -= old_remaining_quantity;
-                new_level.total_quantity += new_remaining_quantity;
-
-                location.price = new_price;
-
-                if (old_level.orders.empty())
+                else
                 {
-                    asks_.erase(old_level_it);
+                    old_level.total_quantity -= old_remaining - new_remaining;
                 }
             }
         }
 
         order.limit_price = new_price;
         order.original_quantity = new_total_quantity;
-        order.remaining_quantity = new_remaining_quantity;
-
-        order.status = already_filled > 0
-                           ? OrderStatus::PartiallyFilled
-                           : OrderStatus::Open;
-
-        if (loses_priority)
-        {
-            order.priority_sequence = new_priority_sequence;
-        }
+        order.remaining_quantity = new_remaining;
+        order.status = already_filled > 0 ? OrderStatus::PartiallyFilled : OrderStatus::Open;
 
         return OrderModificationResult::Modified;
     }
@@ -476,7 +374,6 @@ namespace exchange
         {
             return std::nullopt;
         }
-
         return bids_.begin()->first;
     }
 

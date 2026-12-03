@@ -5,7 +5,6 @@
 
 namespace exchange
 {
-
     struct ExecutionReport
     {
         OrderId order_id;
@@ -24,8 +23,6 @@ namespace exchange
         std::optional<Price> last_fill_price;
 
         std::string reason;
-
         EventSequence event_sequence;
     };
-
 }

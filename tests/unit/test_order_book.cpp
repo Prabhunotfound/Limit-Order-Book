@@ -1,4 +1,3 @@
-
 #include "order_book.h"
 
 #include <cassert>
@@ -13,8 +12,7 @@ namespace
         OrderId id,
         OrderSide side,
         Price price,
-        Quantity quantity,
-        EventSequence priority)
+        Quantity quantity)
     {
         return Order{
             id,                // id
@@ -26,8 +24,7 @@ namespace
             price,             // limit_price
             quantity,          // original_quantity
             quantity,          // remaining_quantity
-            OrderStatus::Open, // status
-            priority           // priority_sequence
+            OrderStatus::Open  // status
         };
     }
 
@@ -36,16 +33,16 @@ namespace
         OrderBook book;
 
         assert(book.add_order(
-            make_order(1, OrderSide::Buy, 100, 10, 1)));
+            make_order(1, OrderSide::Buy, 100, 10)));
 
         assert(book.add_order(
-            make_order(2, OrderSide::Buy, 105, 5, 2)));
+            make_order(2, OrderSide::Buy, 105, 5)));
 
         assert(book.add_order(
-            make_order(3, OrderSide::Sell, 110, 8, 3)));
+            make_order(3, OrderSide::Sell, 110, 8)));
 
         assert(book.add_order(
-            make_order(4, OrderSide::Sell, 108, 6, 4)));
+            make_order(4, OrderSide::Sell, 108, 6)));
 
         assert(book.size() == 4);
         assert(book.best_bid_price() == 105);
@@ -58,11 +55,11 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 10, 1));
-        book.add_order(make_order(2, OrderSide::Buy, 105, 10, 2));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 10));
+        book.add_order(make_order(2, OrderSide::Buy, 105, 10));
 
-        book.add_order(make_order(3, OrderSide::Sell, 110, 10, 3));
-        book.add_order(make_order(4, OrderSide::Sell, 108, 10, 4));
+        book.add_order(make_order(3, OrderSide::Sell, 110, 10));
+        book.add_order(make_order(4, OrderSide::Sell, 108, 10));
 
         assert(book.best_order(OrderSide::Buy)->id == 2);
         assert(book.best_order(OrderSide::Sell)->id == 4);
@@ -74,9 +71,9 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 10, 1));
-        book.add_order(make_order(2, OrderSide::Buy, 100, 10, 2));
-        book.add_order(make_order(3, OrderSide::Buy, 100, 10, 3));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 10));
+        book.add_order(make_order(2, OrderSide::Buy, 100, 10));
+        book.add_order(make_order(3, OrderSide::Buy, 100, 10));
 
         assert(book.best_order(OrderSide::Buy)->id == 1);
 
@@ -95,7 +92,7 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(10, OrderSide::Buy, 100, 20, 1));
+        book.add_order(make_order(10, OrderSide::Buy, 100, 20));
 
         Order *order = book.find_order(10);
 
@@ -112,7 +109,7 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 10, 1));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 10));
 
         assert(book.remove_order(1));
         assert(book.find_order(1) == nullptr);
@@ -126,7 +123,7 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 20, 1));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 20));
 
         assert(book.reduce_order_quantity(1, 5));
 
@@ -145,7 +142,7 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 10, 1));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 10));
 
         assert(book.reduce_order_quantity(1, 10));
 
@@ -160,10 +157,10 @@ namespace
         OrderBook book;
 
         assert(book.add_order(
-            make_order(1, OrderSide::Buy, 100, 10, 1)));
+            make_order(1, OrderSide::Buy, 100, 10)));
 
         assert(!book.add_order(
-            make_order(1, OrderSide::Sell, 110, 10, 2)));
+            make_order(1, OrderSide::Sell, 110, 10)));
 
         assert(book.size() == 1);
 
@@ -175,18 +172,18 @@ namespace
         OrderBook book;
 
         Order market_order =
-            make_order(1, OrderSide::Buy, 100, 10, 1);
+            make_order(1, OrderSide::Buy, 100, 10);
         market_order.type = OrderType::Market;
 
         Order zero_quantity =
-            make_order(2, OrderSide::Buy, 100, 0, 2);
+            make_order(2, OrderSide::Buy, 100, 0);
 
         Order invalid_status =
-            make_order(3, OrderSide::Buy, 100, 10, 3);
+            make_order(3, OrderSide::Buy, 100, 10);
         invalid_status.status = OrderStatus::Filled;
 
         Order invalid_quantity =
-            make_order(4, OrderSide::Buy, 100, 10, 4);
+            make_order(4, OrderSide::Buy, 100, 10);
         invalid_quantity.original_quantity = 5;
 
         assert(!book.add_order(market_order));
@@ -217,9 +214,9 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 105, 10, 1));
-        book.add_order(make_order(2, OrderSide::Buy, 105, 20, 2));
-        book.add_order(make_order(3, OrderSide::Buy, 100, 15, 3));
+        book.add_order(make_order(1, OrderSide::Buy, 105, 10));
+        book.add_order(make_order(2, OrderSide::Buy, 105, 20));
+        book.add_order(make_order(3, OrderSide::Buy, 100, 15));
 
         assert(book.best_bid_price() == 105);
 
@@ -238,8 +235,8 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 20, 1));
-        book.add_order(make_order(2, OrderSide::Buy, 100, 10, 2));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 20));
+        book.add_order(make_order(2, OrderSide::Buy, 100, 10));
 
         assert(book.reduce_order_quantity(1, 5));
 
@@ -256,9 +253,9 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Sell, 110, 10, 1));
-        book.add_order(make_order(2, OrderSide::Sell, 108, 10, 2));
-        book.add_order(make_order(3, OrderSide::Sell, 105, 10, 3));
+        book.add_order(make_order(1, OrderSide::Sell, 110, 10));
+        book.add_order(make_order(2, OrderSide::Sell, 108, 10));
+        book.add_order(make_order(3, OrderSide::Sell, 105, 10));
 
         assert(book.best_ask_price() == 105);
 
@@ -280,10 +277,10 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 20, 1));
-        book.add_order(make_order(2, OrderSide::Buy, 100, 10, 2));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 20));
+        book.add_order(make_order(2, OrderSide::Buy, 100, 10));
 
-        auto result = book.modify_order(1, 100, 15, 3);
+        auto result = book.modify_order(1, 100, 15);
 
         assert(result == OrderModificationResult::Modified);
         assert(book.best_order(OrderSide::Buy)->id == 1);
@@ -293,7 +290,6 @@ namespace
         assert(order != nullptr);
         assert(order->original_quantity == 15);
         assert(order->remaining_quantity == 15);
-        assert(order->priority_sequence == 1);
 
         std::cout << "[PASS] Quantity reduction preserves FIFO\n";
     }
@@ -302,10 +298,10 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 10, 1));
-        book.add_order(make_order(2, OrderSide::Buy, 100, 10, 2));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 10));
+        book.add_order(make_order(2, OrderSide::Buy, 100, 10));
 
-        auto result = book.modify_order(1, 100, 20, 3);
+        auto result = book.modify_order(1, 100, 20);
 
         assert(result == OrderModificationResult::Modified);
         assert(book.best_order(OrderSide::Buy)->id == 2);
@@ -314,7 +310,6 @@ namespace
 
         assert(order != nullptr);
         assert(order->remaining_quantity == 20);
-        assert(order->priority_sequence == 3);
 
         std::cout << "[PASS] Quantity increase loses FIFO\n";
     }
@@ -323,10 +318,10 @@ namespace
     {
         OrderBook book;
 
-        book.add_order(make_order(1, OrderSide::Buy, 100, 10, 1));
-        book.add_order(make_order(2, OrderSide::Buy, 100, 10, 2));
+        book.add_order(make_order(1, OrderSide::Buy, 100, 10));
+        book.add_order(make_order(2, OrderSide::Buy, 100, 10));
 
-        auto result = book.modify_order(1, 105, 10, 3);
+        auto result = book.modify_order(1, 105, 10);
 
         assert(result == OrderModificationResult::Modified);
 
@@ -337,7 +332,6 @@ namespace
 
         assert(order != nullptr);
         assert(order->limit_price == 105);
-        assert(order->priority_sequence == 3);
 
         std::cout << "[PASS] Price modification loses old priority\n";
     }
@@ -346,13 +340,13 @@ namespace
     {
         OrderBook book;
 
-        Order order = make_order(1, OrderSide::Buy, 100, 100, 1);
+        Order order = make_order(1, OrderSide::Buy, 100, 100);
         order.remaining_quantity = 70;
         order.status = OrderStatus::PartiallyFilled;
 
         assert(book.add_order(order));
 
-        auto result = book.modify_order(1, 100, 80, 2);
+        auto result = book.modify_order(1, 100, 80);
 
         assert(result == OrderModificationResult::Modified);
 
@@ -362,7 +356,6 @@ namespace
         assert(modified->original_quantity == 80);
         assert(modified->remaining_quantity == 50);
         assert(modified->status == OrderStatus::PartiallyFilled);
-        assert(modified->priority_sequence == 1);
 
         std::cout << "[PASS] Modify partially filled order\n";
     }
@@ -371,19 +364,19 @@ namespace
     {
         OrderBook book;
 
-        Order order = make_order(1, OrderSide::Buy, 100, 100, 1);
+        Order order = make_order(1, OrderSide::Buy, 100, 100);
         order.remaining_quantity = 70;
         order.status = OrderStatus::PartiallyFilled;
 
         assert(book.add_order(order));
 
-        auto result = book.modify_order(1, 100, 30, 2);
+        auto result = book.modify_order(1, 100, 30);
 
-        assert(result == OrderModificationResult::Removed);
-        assert(book.find_order(1) == nullptr);
-        assert(book.empty());
+        assert(result == OrderModificationResult::Rejected);
+        assert(book.find_order(1) != nullptr);
+        assert(!book.empty());
 
-        std::cout << "[PASS] Modification to filled quantity removes order\n";
+        std::cout << "[PASS] OrderBook rejects zero-leaves modification\n";
     }
 
 }

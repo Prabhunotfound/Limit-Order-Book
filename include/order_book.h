@@ -1,9 +1,6 @@
-
 #pragma once
-
 #include "order.h"
 #include "types.h"
-
 #include <cstddef>
 #include <functional>
 #include <list>
@@ -13,11 +10,9 @@
 
 namespace exchange
 {
-
     enum class OrderModificationResult
     {
         Modified,
-        Removed,
         Rejected
     };
 
@@ -32,12 +27,8 @@ namespace exchange
             Quantity total_quantity{0};
         };
 
-        using BidLevels =
-            std::map<Price, PriceLevel, std::greater<Price>>;
-
-        using AskLevels =
-            std::map<Price, PriceLevel, std::less<Price>>;
-
+        using BidLevels = std::map<Price, PriceLevel, std::greater<Price>>;
+        using AskLevels = std::map<Price, PriceLevel, std::less<Price>>;
         struct OrderLocation
         {
             OrderSide side;
@@ -47,7 +38,6 @@ namespace exchange
 
         BidLevels bids_;
         AskLevels asks_;
-
         std::unordered_map<OrderId, OrderLocation> order_index_;
 
     public:
@@ -55,20 +45,12 @@ namespace exchange
 
         bool add_order(Order order);
         bool remove_order(OrderId order_id);
-
         Order *find_order(OrderId order_id);
         const Order *find_order(OrderId order_id) const;
-
         Order *best_order(OrderSide side);
         const Order *best_order(OrderSide side) const;
-
         bool reduce_order_quantity(OrderId order_id, Quantity quantity);
-
-        OrderModificationResult modify_order(
-            OrderId order_id,
-            Price new_price,
-            Quantity new_total_quantity,
-            EventSequence new_priority_sequence);
+        OrderModificationResult modify_order(OrderId order_id, Price new_price, Quantity new_total_quantity);
 
         std::optional<Price> best_bid_price() const;
         std::optional<Price> best_ask_price() const;
@@ -76,5 +58,4 @@ namespace exchange
         bool empty() const;
         std::size_t size() const;
     };
-
 }
