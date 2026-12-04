@@ -29,8 +29,7 @@ namespace exchange
 
             PriceLevel &level = level_it->second;
 
-            if (quantity >
-                std::numeric_limits<Quantity>::max() - level.total_quantity)
+            if (quantity > std::numeric_limits<Quantity>::max() - level.total_quantity)
             {
                 if (level.orders.empty())
                 {
@@ -41,17 +40,9 @@ namespace exchange
             }
 
             level.orders.push_back(std::move(order));
-
             auto order_it = std::prev(level.orders.end());
-
             level.total_quantity += quantity;
-
-            order_index_.emplace(
-                order_it->id,
-                OrderLocation{
-                    OrderSide::Buy,
-                    price,
-                    order_it});
+            order_index_.emplace(order_it->id, OrderLocation{OrderSide::Buy, price, order_it});
         }
         else
         {
@@ -60,8 +51,7 @@ namespace exchange
 
             PriceLevel &level = level_it->second;
 
-            if (quantity >
-                std::numeric_limits<Quantity>::max() - level.total_quantity)
+            if (quantity > std::numeric_limits<Quantity>::max() - level.total_quantity)
             {
                 if (level.orders.empty())
                 {
@@ -72,17 +62,9 @@ namespace exchange
             }
 
             level.orders.push_back(std::move(order));
-
             auto order_it = std::prev(level.orders.end());
-
             level.total_quantity += quantity;
-
-            order_index_.emplace(
-                order_it->id,
-                OrderLocation{
-                    OrderSide::Sell,
-                    price,
-                    order_it});
+            order_index_.emplace(order_it->id, OrderLocation{OrderSide::Sell, price, order_it});
         }
 
         return true;
@@ -93,46 +75,29 @@ namespace exchange
         auto index_it = order_index_.find(order_id);
 
         if (index_it == order_index_.end())
-        {
             return false;
-        }
 
         const OrderLocation location = index_it->second;
-
-        const Quantity remaining =
-            location.order_iterator->remaining_quantity;
+        const Quantity remaining = location.order_iterator->remaining_quantity;
 
         if (location.side == OrderSide::Buy)
         {
             auto level_it = bids_.find(location.price);
-
             level_it->second.total_quantity -= remaining;
-
-            level_it->second.orders.erase(
-                location.order_iterator);
-
+            level_it->second.orders.erase(location.order_iterator);
             if (level_it->second.orders.empty())
-            {
                 bids_.erase(level_it);
-            }
         }
         else
         {
             auto level_it = asks_.find(location.price);
-
             level_it->second.total_quantity -= remaining;
-
-            level_it->second.orders.erase(
-                location.order_iterator);
-
+            level_it->second.orders.erase(location.order_iterator);
             if (level_it->second.orders.empty())
-            {
                 asks_.erase(level_it);
-            }
         }
 
         order_index_.erase(index_it);
-
         return true;
     }
 
@@ -141,9 +106,7 @@ namespace exchange
         auto it = order_index_.find(order_id);
 
         if (it == order_index_.end())
-        {
             return nullptr;
-        }
 
         return &(*it->second.order_iterator);
     }
@@ -153,110 +116,77 @@ namespace exchange
         auto it = order_index_.find(order_id);
 
         if (it == order_index_.end())
-        {
             return nullptr;
-        }
 
         return &(*it->second.order_iterator);
     }
 
     Order *OrderBook::best_order(OrderSide side)
     {
-        if (side != OrderSide::Buy &&
-            side != OrderSide::Sell)
-        {
+        if (side != OrderSide::Buy && side != OrderSide::Sell)
             return nullptr;
-        }
 
         if (side == OrderSide::Buy)
         {
             if (bids_.empty())
-            {
                 return nullptr;
-            }
 
             return &bids_.begin()->second.orders.front();
         }
 
         if (asks_.empty())
-        {
             return nullptr;
-        }
 
         return &asks_.begin()->second.orders.front();
     }
 
     const Order *OrderBook::best_order(OrderSide side) const
     {
-        if (side != OrderSide::Buy &&
-            side != OrderSide::Sell)
-        {
+        if (side != OrderSide::Buy && side != OrderSide::Sell)
             return nullptr;
-        }
 
         if (side == OrderSide::Buy)
         {
             if (bids_.empty())
-            {
                 return nullptr;
-            }
 
             return &bids_.begin()->second.orders.front();
         }
 
         if (asks_.empty())
-        {
             return nullptr;
-        }
 
         return &asks_.begin()->second.orders.front();
     }
 
-    bool OrderBook::reduce_order_quantity(
-        OrderId order_id,
-        Quantity quantity)
+    bool OrderBook::reduce_order_quantity(OrderId order_id, Quantity quantity)
     {
         auto index_it = order_index_.find(order_id);
 
         if (index_it == order_index_.end() || quantity == 0)
-        {
             return false;
-        }
 
         Order *order = &(*index_it->second.order_iterator);
 
         if (quantity > order->remaining_quantity)
-        {
             return false;
-        }
 
         const OrderLocation location = index_it->second;
-
         order->remaining_quantity -= quantity;
 
         if (location.side == OrderSide::Buy)
-        {
             bids_.find(location.price)->second.total_quantity -= quantity;
-        }
         else
-        {
             asks_.find(location.price)->second.total_quantity -= quantity;
-        }
 
         if (order->remaining_quantity == 0)
-        {
             return remove_order(order_id);
-        }
 
         order->status = OrderStatus::PartiallyFilled;
-
         return true;
     }
 
-    OrderModificationResult OrderBook::modify_order(
-        OrderId order_id,
-        Price new_price,
-        Quantity new_total_quantity)
+    OrderModificationResult OrderBook::modify_order(OrderId order_id, Price new_price, Quantity new_total_quantity)
     {
         auto index_it = order_index_.find(order_id);
 
@@ -371,18 +301,15 @@ namespace exchange
     std::optional<Price> OrderBook::best_bid_price() const
     {
         if (bids_.empty())
-        {
             return std::nullopt;
-        }
+
         return bids_.begin()->first;
     }
 
     std::optional<Price> OrderBook::best_ask_price() const
     {
         if (asks_.empty())
-        {
             return std::nullopt;
-        }
 
         return asks_.begin()->first;
     }
@@ -396,5 +323,4 @@ namespace exchange
     {
         return order_index_.size();
     }
-
 }

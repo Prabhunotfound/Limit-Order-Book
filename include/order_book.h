@@ -45,10 +45,13 @@ namespace exchange
 
         bool add_order(Order order);
         bool remove_order(OrderId order_id);
+
         Order *find_order(OrderId order_id);
         const Order *find_order(OrderId order_id) const;
+
         Order *best_order(OrderSide side);
         const Order *best_order(OrderSide side) const;
+
         bool reduce_order_quantity(OrderId order_id, Quantity quantity);
         OrderModificationResult modify_order(OrderId order_id, Price new_price, Quantity new_total_quantity);
 
