@@ -1,6 +1,10 @@
+
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <string>
 
 namespace exchange
 {
@@ -12,9 +16,18 @@ namespace exchange
         std::filesystem::path exchange_log{"logs/exchange.log"};
     };
 
+    struct NetworkConfig
+    {
+        std::string host{"127.0.0.1"};
+        std::uint16_t port{9000};
+        int backlog{5};
+        std::size_t max_message_size{4096};
+    };
+
     struct ExchangeConfig
     {
         LoggingConfig logging;
+        NetworkConfig network;
     };
 
     ExchangeConfig load_config(const std::filesystem::path &path);
