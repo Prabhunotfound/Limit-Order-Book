@@ -1,6 +1,6 @@
 #include "matching_engine.h"
-
 #include <algorithm>
+#include <iostream>
 #include <stdexcept>
 #include <utility>
 
@@ -10,6 +10,42 @@ namespace exchange
     {
         if (instrument_.quantity_step == 0 || instrument_.minimum_order_quantity == 0 || instrument_.symbol.empty())
             throw std::invalid_argument("Invalid instrument configuration");
+    }
+
+    void MatchingEngine::set_event_handler(std::function<void(const ExchangeEvent &)> handler)
+    {
+        event_handler_ = std::move(handler);
+    }
+
+    void MatchingEngine::dispatch_event(const ExchangeEvent &event) const
+    {
+        if (!event_handler_)
+            return;
+
+        try
+        {
+            event_handler_(event);
+        }
+        catch (const std::exception &error)
+        {
+            std::cerr << "Exchange event handler failed: " << error.what() << '\n';
+        }
+        catch (...)
+        {
+            std::cerr << "Exchange event handler failed with an unknown error\n";
+        }
+    }
+
+    void MatchingEngine::record_order_event(OrderProcessingResult &result, const Order &order, ExecutionReport report, bool has_order_context)
+    {
+        result.reports.push_back(report);
+        dispatch_event(OrderLogEvent{order, std::move(report), has_order_context});
+    }
+
+    void MatchingEngine::record_trade_event(OrderProcessingResult &result, const Trade &trade, ClientId buy_client_id, ClientId sell_client_id)
+    {
+        result.trades.push_back(trade);
+        dispatch_event(TradeLogEvent{trade, buy_client_id, sell_client_id});
     }
 
     bool MatchingEngine::validate_order(const Order &order, std::string &reason) const
@@ -42,7 +78,6 @@ namespace exchange
         return false;
     }
 
-    // Returns true when self-trade prevention cancels the incoming remainder.
     void MatchingEngine::match_order(Order &incoming_order, OrderProcessingResult &result)
     {
         Quantity cumulative_filled = incoming_order.original_quantity - incoming_order.remaining_quantity;
@@ -56,52 +91,59 @@ namespace exchange
 
             const Price resting_price = *resting_order->limit_price;
             const bool crosses = (incoming_order.type == OrderType::Market) || (incoming_order.side == OrderSide::Buy ? *incoming_order.limit_price >= resting_price : *incoming_order.limit_price <= resting_price);
-
             if (!crosses)
                 break;
 
             if (incoming_order.client_id == resting_order->client_id)
             {
-                result.reports.push_back({incoming_order.id, incoming_order.client_id, incoming_order.client_request_id,
-                                          OrderEventType::Cancelled, OrderStatus::Cancelled, 0, cumulative_filled,
-                                          incoming_order.remaining_quantity, std::nullopt, std::nullopt,
-                                          "Remaining quantity cancelled by self-trade prevention", next_event_sequence_++});
                 incoming_order.remaining_quantity = 0;
                 incoming_order.status = OrderStatus::Cancelled;
+                record_order_event(result, incoming_order,
+                                   {incoming_order.id, incoming_order.client_id, incoming_order.client_request_id,
+                                    OrderEventType::Cancelled, OrderStatus::Cancelled, 0, cumulative_filled,
+                                    incoming_order.original_quantity - cumulative_filled, std::nullopt, std::nullopt,
+                                    "Remaining quantity cancelled by self-trade prevention", next_event_sequence_++});
                 return;
             }
 
+            const Order resting_snapshot = *resting_order;
             const OrderId resting_id = resting_order->id;
             const ClientId resting_client = resting_order->client_id;
             const ClientRequestId resting_request = resting_order->client_request_id;
             const Quantity executed = std::min(incoming_order.remaining_quantity, resting_order->remaining_quantity);
             const OrderId buy_id = (incoming_order.side == OrderSide::Buy) ? incoming_order.id : resting_id;
             const OrderId sell_id = (incoming_order.side == OrderSide::Sell) ? incoming_order.id : resting_id;
-            const TradeId trade_id = next_trade_id_++;
-
-            result.trades.push_back({trade_id, instrument_.id, buy_id, sell_id, resting_price, executed, next_event_sequence_++});
+            const ClientId buy_client = (incoming_order.side == OrderSide::Buy) ? incoming_order.client_id : resting_client;
+            const ClientId sell_client = (incoming_order.side == OrderSide::Sell) ? incoming_order.client_id : resting_client;
+            const Trade trade{next_trade_id_++, instrument_.id, buy_id, sell_id, resting_price, executed, next_event_sequence_++};
+            record_trade_event(result, trade, buy_client, sell_client);
 
             incoming_order.remaining_quantity -= executed;
             cumulative_filled += executed;
+            incoming_order.status = (incoming_order.remaining_quantity == 0) ? OrderStatus::Filled
+                                                                             : OrderStatus::PartiallyFilled;
 
-            const Quantity resting_leaves = resting_order->remaining_quantity - executed;
-            const Quantity resting_cumulative = resting_order->original_quantity - resting_leaves;
+            const Quantity resting_leaves = resting_snapshot.remaining_quantity - executed;
+            const Quantity resting_cumulative = resting_snapshot.original_quantity - resting_leaves;
             const OrderStatus resting_status = (resting_leaves == 0) ? OrderStatus::Filled : OrderStatus::PartiallyFilled;
             const OrderEventType resting_event = (resting_leaves == 0) ? OrderEventType::Filled : OrderEventType::PartiallyFilled;
 
             if (!order_book_.reduce_order_quantity(resting_id, executed))
                 throw std::logic_error("Order book inconsistency during matching");
 
-            result.reports.push_back({resting_id, resting_client, resting_request, resting_event, resting_status,
-                                      executed, resting_cumulative, resting_leaves, trade_id, resting_price, "",
-                                      next_event_sequence_++});
+            Order resting_event_order = resting_snapshot;
+            resting_event_order.remaining_quantity = resting_leaves;
+            resting_event_order.status = resting_status;
+            record_order_event(result, resting_event_order,
+                               {resting_id, resting_client, resting_request, resting_event, resting_status,
+                                executed, resting_cumulative, resting_leaves, trade.id, resting_price, "",
+                                next_event_sequence_++});
 
-            incoming_order.status = (incoming_order.remaining_quantity == 0) ? OrderStatus::Filled : OrderStatus::PartiallyFilled;
-
-            result.reports.push_back({incoming_order.id, incoming_order.client_id, incoming_order.client_request_id,
-                                      (incoming_order.remaining_quantity == 0) ? OrderEventType::Filled : OrderEventType::PartiallyFilled,
-                                      incoming_order.status, executed, cumulative_filled, incoming_order.remaining_quantity,
-                                      trade_id, resting_price, "", next_event_sequence_++});
+            record_order_event(result, incoming_order,
+                               {incoming_order.id, incoming_order.client_id, incoming_order.client_request_id,
+                                (incoming_order.remaining_quantity == 0) ? OrderEventType::Filled : OrderEventType::PartiallyFilled,
+                                incoming_order.status, executed, cumulative_filled, incoming_order.remaining_quantity,
+                                trade.id, resting_price, "", next_event_sequence_++});
         }
     }
 
@@ -112,23 +154,26 @@ namespace exchange
 
         if (!validate_order(order, reason))
         {
-            result.reports.push_back({order.id, order.client_id, order.client_request_id,
-                                      OrderEventType::Rejected, std::nullopt, 0, 0, order.original_quantity,
-                                      std::nullopt, std::nullopt, reason, next_event_sequence_++});
+            record_order_event(result, order,
+                               {order.id, order.client_id, order.client_request_id, OrderEventType::Rejected,
+                                std::nullopt, 0, 0, order.original_quantity, std::nullopt, std::nullopt,
+                                reason, next_event_sequence_++});
             return result;
         }
 
         if (!used_order_ids_.insert(order.id).second)
         {
-            result.reports.push_back({order.id, order.client_id, order.client_request_id,
-                                      OrderEventType::Rejected, std::nullopt, 0, 0, order.original_quantity,
-                                      std::nullopt, std::nullopt, "Duplicate order ID", next_event_sequence_++});
+            record_order_event(result, order,
+                               {order.id, order.client_id, order.client_request_id, OrderEventType::Rejected,
+                                std::nullopt, 0, 0, order.original_quantity, std::nullopt, std::nullopt,
+                                "Duplicate order ID", next_event_sequence_++});
             return result;
         }
 
-        result.reports.push_back({order.id, order.client_id, order.client_request_id,
-                                  OrderEventType::Accepted, OrderStatus::Open, 0, 0, order.remaining_quantity,
-                                  std::nullopt, std::nullopt, "", next_event_sequence_++});
+        record_order_event(result, order,
+                           {order.id, order.client_id, order.client_request_id, OrderEventType::Accepted,
+                            OrderStatus::Open, 0, 0, order.remaining_quantity, std::nullopt, std::nullopt,
+                            "", next_event_sequence_++});
 
         match_order(order, result);
 
@@ -142,9 +187,12 @@ namespace exchange
             }
             else
             {
-                result.reports.push_back({order.id, order.client_id, order.client_request_id, OrderEventType::Cancelled, OrderStatus::Cancelled, 0,
-                                          order.original_quantity - order.remaining_quantity, order.remaining_quantity, std::nullopt, std::nullopt,
-                                          "Unfilled market order quantity cancelled", next_event_sequence_++});
+                order.status = OrderStatus::Cancelled;
+                record_order_event(result, order,
+                                   {order.id, order.client_id, order.client_request_id, OrderEventType::Cancelled,
+                                    OrderStatus::Cancelled, 0, order.original_quantity - order.remaining_quantity,
+                                    order.remaining_quantity, std::nullopt, std::nullopt,
+                                    "Unfilled market order quantity cancelled", next_event_sequence_++});
             }
         }
 
@@ -158,20 +206,25 @@ namespace exchange
 
         if (active == nullptr)
         {
-            result.reports.push_back({order_id, 0, 0, OrderEventType::Rejected, std::nullopt,
-                                      0, 0, 0, std::nullopt, std::nullopt,
-                                      "Order not found or no longer active", next_event_sequence_++});
+            Order unknown{};
+            unknown.id = order_id;
+            record_order_event(result, unknown,
+                               {order_id, 0, 0, OrderEventType::Rejected, std::nullopt, 0, 0, 0,
+                                std::nullopt, std::nullopt, "Order not found or no longer active",
+                                next_event_sequence_++},
+                               false);
             return result;
         }
 
-        const Order order = *active;
+        Order order = *active;
         if (!order_book_.remove_order(order_id))
             throw std::logic_error("Failed to remove active order");
 
-        result.reports.push_back({order.id, order.client_id, order.client_request_id,
-                                  OrderEventType::Cancelled, OrderStatus::Cancelled, 0,
-                                  order.original_quantity - order.remaining_quantity, order.remaining_quantity,
-                                  std::nullopt, std::nullopt, "", next_event_sequence_++});
+        order.status = OrderStatus::Cancelled;
+        record_order_event(result, order,
+                           {order.id, order.client_id, order.client_request_id, OrderEventType::Cancelled,
+                            OrderStatus::Cancelled, 0, order.original_quantity - order.remaining_quantity,
+                            order.remaining_quantity, std::nullopt, std::nullopt, "", next_event_sequence_++});
         return result;
     }
 
@@ -182,9 +235,13 @@ namespace exchange
 
         if (active == nullptr)
         {
-            result.reports.push_back({order_id, 0, 0, OrderEventType::Rejected, std::nullopt,
-                                      0, 0, 0, std::nullopt, std::nullopt,
-                                      "Order not found or no longer active", next_event_sequence_++});
+            Order unknown{};
+            unknown.id = order_id;
+            record_order_event(result, unknown,
+                               {order_id, 0, 0, OrderEventType::Rejected, std::nullopt, 0, 0, 0,
+                                std::nullopt, std::nullopt, "Order not found or no longer active",
+                                next_event_sequence_++},
+                               false);
             return result;
         }
 
@@ -192,9 +249,10 @@ namespace exchange
         const Quantity filled = modified.original_quantity - modified.remaining_quantity;
         auto reject = [&](const std::string &reason)
         {
-            result.reports.push_back({modified.id, modified.client_id, modified.client_request_id,
-                                      OrderEventType::Rejected, std::nullopt, 0, filled, modified.remaining_quantity,
-                                      std::nullopt, std::nullopt, reason, next_event_sequence_++});
+            record_order_event(result, modified,
+                               {modified.id, modified.client_id, modified.client_request_id,
+                                OrderEventType::Rejected, std::nullopt, 0, filled, modified.remaining_quantity,
+                                std::nullopt, std::nullopt, reason, next_event_sequence_++});
         };
 
         if (new_price <= 0)
@@ -207,10 +265,12 @@ namespace exchange
         {
             if (!order_book_.remove_order(order_id))
                 throw std::logic_error("Failed to remove order during modification");
-            result.reports.push_back({modified.id, modified.client_id, modified.client_request_id,
-                                      OrderEventType::Cancelled, OrderStatus::Cancelled, 0, filled,
-                                      modified.remaining_quantity, std::nullopt, std::nullopt,
-                                      "Remaining quantity cancelled by modification", next_event_sequence_++});
+            modified.status = OrderStatus::Cancelled;
+            record_order_event(result, modified,
+                               {modified.id, modified.client_id, modified.client_request_id,
+                                OrderEventType::Cancelled, OrderStatus::Cancelled, 0, filled,
+                                modified.remaining_quantity, std::nullopt, std::nullopt,
+                                "Remaining quantity cancelled by modification", next_event_sequence_++});
         }
         else if (new_total_quantity < instrument_.minimum_order_quantity)
             reject("Order quantity below minimum");
@@ -221,9 +281,10 @@ namespace exchange
         else
         {
             modified = *order_book_.find_order(order_id);
-            result.reports.push_back({modified.id, modified.client_id, modified.client_request_id,
-                                      OrderEventType::Modified, modified.status, 0, filled, modified.remaining_quantity,
-                                      std::nullopt, std::nullopt, "", next_event_sequence_++});
+            record_order_event(result, modified,
+                               {modified.id, modified.client_id, modified.client_request_id,
+                                OrderEventType::Modified, modified.status, 0, filled, modified.remaining_quantity,
+                                std::nullopt, std::nullopt, "", next_event_sequence_++});
 
             const OrderSide opposite = (modified.side == OrderSide::Buy) ? OrderSide::Sell : OrderSide::Buy;
             const Order *best = order_book_.best_order(opposite);
@@ -237,7 +298,9 @@ namespace exchange
                 match_order(modified, result);
                 if (modified.remaining_quantity > 0)
                 {
-                    modified.status = (modified.original_quantity > modified.remaining_quantity) ? OrderStatus::PartiallyFilled : OrderStatus::Open;
+                    modified.status = (modified.original_quantity > modified.remaining_quantity)
+                                          ? OrderStatus::PartiallyFilled
+                                          : OrderStatus::Open;
                     if (!order_book_.add_order(std::move(modified)))
                         throw std::logic_error("Failed to rest remaining modified order");
                 }
