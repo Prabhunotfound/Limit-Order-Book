@@ -18,6 +18,7 @@ namespace exchange
 
     class MatchingEngine
     {
+
     private:
         Instrument instrument_;
         OrderBook order_book_;
