@@ -1,37 +1,63 @@
 
-#ifndef TCP_SERVER_H
-#define TCP_SERVER_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <unordered_set>
+#include <vector>
 
-class TCPServer
+namespace network
 {
-public:
-    TCPServer(const std::string &host, std::uint16_t port, int backlog = 5);
-    ~TCPServer();
+    enum class ClientEventType
+    {
+        Connected,
+        Data,
+        Disconnected,
+        Error
+    };
 
-    TCPServer(const TCPServer &) = delete;
-    TCPServer &operator=(const TCPServer &) = delete;
+    struct ClientEvent
+    {
+        ClientEventType type;
+        int client_fd;
+        std::string data;
+        std::string error;
+    };
 
-    void start();
-    void accept_client();
+    class TCPServer
+    {
+    public:
+        TCPServer(
+            const std::string &host,
+            std::uint16_t port,
+            int backlog = 5);
 
-    std::string receive_message(std::size_t max_bytes = 4096);
-    void send_message(const std::string &message);
+        ~TCPServer();
 
-    void stop() noexcept;
+        TCPServer(const TCPServer &) = delete;
+        TCPServer &operator=(const TCPServer &) = delete;
 
-    bool is_running() const noexcept;
-    bool has_client() const noexcept;
+        void start();
 
-private:
-    std::string host_;
-    std::uint16_t port_;
-    int backlog_;
-    int server_fd_;
-    int client_fd_;
-};
+        std::vector<ClientEvent> poll_events(int timeout_ms = 1000);
 
-#endif
+        void send_message(int client_fd, const std::string &message);
+
+        void stop() noexcept;
+
+        bool is_running() const noexcept;
+        std::size_t client_count() const noexcept;
+
+    private:
+        std::string host_;
+        std::uint16_t port_;
+        int backlog_;
+
+        int server_fd_;
+        std::unordered_set<int> client_fds_;
+
+        void accept_clients(std::vector<ClientEvent> &events);
+        void remove_client(int client_fd) noexcept;
+    };
+}

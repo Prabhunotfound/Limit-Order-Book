@@ -1,44 +1,63 @@
 
 #include "network/tcp_server.h"
 
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 
 int main()
 {
+    constexpr std::uint16_t PORT = 19001;
+
     try
     {
-        TCPServer server("127.0.0.1", 9000);
+        network::TCPServer server("127.0.0.1", PORT);
 
         server.start();
 
-        std::cout << "TCP server listening on 127.0.0.1:9000\n";
-        std::cout << "Waiting for a client...\n";
+        std::cout << "TCP server listening on 127.0.0.1:" << PORT << '\n';
+        std::cout << "Connect using: nc 127.0.0.1 " << PORT << '\n';
+        std::cout << "Waiting for clients...\n";
 
-        server.accept_client();
-
-        std::cout << "Client connected.\n";
-
-        while (server.has_client())
+        while (server.is_running())
         {
-            std::string message = server.receive_message();
+            const auto events = server.poll_events(1000);
 
-            if (message.empty())
+            for (const auto &event : events)
             {
-                std::cout << "Client disconnected.\n";
-                break;
+                switch (event.type)
+                {
+                case network::ClientEventType::Connected:
+                    std::cout << "Client connected. FD: " << event.client_fd
+                              << " | Active clients: " << server.client_count() << '\n';
+                    break;
+
+                case network::ClientEventType::Data:
+                    std::cout << "Received from FD " << event.client_fd
+                              << ": " << event.data << '\n';
+
+                    server.send_message(event.client_fd, "ACK: " + event.data);
+                    break;
+
+                case network::ClientEventType::Disconnected:
+                    std::cout << "Client disconnected. FD: " << event.client_fd
+                              << " | Active clients: " << server.client_count() << '\n';
+                    break;
+
+                case network::ClientEventType::Error:
+                    std::cerr << "Client error. FD: " << event.client_fd
+                              << " | " << event.error << '\n';
+                    break;
+                }
             }
-
-            std::cout << "Received: " << message << '\n';
-
-            server.send_message("ACK: " + message);
         }
 
         server.stop();
     }
-    catch (const std::exception &e)
+    catch (const std::exception &error)
     {
-        std::cerr << "Server error: " << e.what() << '\n';
+        std::cerr << "Server error: " << error.what() << '\n';
         return 1;
     }
 
