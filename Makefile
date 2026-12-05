@@ -1,3 +1,4 @@
+
 # ============================================================
 # Mini Electronic Trading Exchange
 # Build system
@@ -10,7 +11,7 @@ CXX := g++
 SRC_DIR := src
 INCLUDE_DIR := include
 BUILD_ROOT := build
-TEST_DIR := tests/unit
+TEST_DIRS := tests/unit tests/integration
 
 # Application
 APP_NAME := exchange
@@ -25,18 +26,26 @@ TARGET := $(BUILD_DIR)/$(APP_NAME)
 # Source and Object Files
 # ============================================================
 
-# Production source files
-SOURCES := $(wildcard $(SRC_DIR)/*.cpp)
+# Recursively discover production source files
+SOURCES := $(sort $(shell find $(SRC_DIR) -type f -name '*.cpp' 2>/dev/null))
 
-# Application object files
+# Application object files (preserve directory structure)
 OBJECTS := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(SOURCES))
 DEPENDS := $(OBJECTS:.o=.d)
+
+# Production sources excluding application entry point
+LIB_SOURCES := $(filter-out $(SRC_DIR)/main.cpp,$(SOURCES))
 
 # ============================================================
 # Compiler and Linker Flags
 # ============================================================
 
-CPPFLAGS := -I$(INCLUDE_DIR) -MMD -MP
+CPPFLAGS := -I$(INCLUDE_DIR) \
+            -I$(INCLUDE_DIR)/order-book \
+            -I$(INCLUDE_DIR)/network \
+            -I$(INCLUDE_DIR)/infrastructure \
+            -MMD -MP
+
 COMMON_FLAGS := -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -pthread
 
 # Configuration-specific flags
@@ -51,18 +60,14 @@ endif
 LDFLAGS := -pthread
 
 # ============================================================
-# Unit Test Configuration
+# Unit and Integration Test Configuration
 # ============================================================
 
-# Automatically discover unit test source files
-TEST_SOURCES := $(wildcard $(TEST_DIR)/test_*.cpp)
+# Recursively discover test source files
+TEST_SOURCES := $(sort $(shell find $(TEST_DIRS) -type f -name 'test_*.cpp' 2>/dev/null))
 
-# Derive test executable names
-TEST_NAMES := $(patsubst test_%.cpp,%,$(notdir $(TEST_SOURCES)))
-TEST_TARGETS := $(addprefix $(BUILD_DIR)/test_,$(TEST_NAMES))
-
-# Production sources excluding application entry point
-LIB_SOURCES := $(filter-out $(SRC_DIR)/main.cpp,$(SOURCES))
+# Generate test executable paths while preserving directory structure
+TEST_TARGETS := $(patsubst tests/%.cpp,$(BUILD_DIR)/test_%.out,$(TEST_SOURCES))
 
 # ============================================================
 # Targets
@@ -96,7 +101,7 @@ $(TARGET): $(OBJECTS)
 
 # Compile source files
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp
-	@mkdir -p $(BUILD_DIR)
+	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 # Include generated header dependencies
@@ -107,14 +112,14 @@ run: $(TARGET)
 	./$(TARGET)
 
 # ============================================================
-# Unit Tests
+# Unit and Integration Tests
 # ============================================================
 
-# Build and execute all discovered unit tests
+# Build and execute all discovered tests
 test: $(TEST_TARGETS)
 	@set -e; \
 	if [ -z "$(TEST_TARGETS)" ]; then \
-		echo "No unit tests found in $(TEST_DIR)/"; \
+		echo "No test files found."; \
 		exit 1; \
 	fi; \
 	for test in $(TEST_TARGETS); do \
@@ -124,8 +129,8 @@ test: $(TEST_TARGETS)
 	done
 
 # Build individual test executables
-$(BUILD_DIR)/test_%: $(TEST_DIR)/test_%.cpp $(LIB_SOURCES)
-	@mkdir -p $(BUILD_DIR)
+$(BUILD_DIR)/test_%.out: tests/%.cpp $(LIB_SOURCES)
+	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< \
 		$(LIB_SOURCES) $(LDFLAGS) -o $@
 
@@ -133,7 +138,6 @@ $(BUILD_DIR)/test_%: $(TEST_DIR)/test_%.cpp $(LIB_SOURCES)
 # Cleanup
 # ============================================================
 
-# Remove generated build artifacts
 clean:
 	rm -rf $(BUILD_ROOT)/debug $(BUILD_ROOT)/release
 
@@ -149,9 +153,9 @@ help:
 	@echo "  debug         Build debug executable"
 	@echo "  release       Build optimized release executable"
 	@echo "  run           Build and run the exchange"
-	@echo "  test          Discover, build and run unit tests"
+	@echo "  test          Discover, build and run all tests"
 	@echo "  clean         Remove generated build artifacts"
-	@echo "  help          Display this help message"
+	@echo "  help          Display available targets"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make"
