@@ -275,7 +275,7 @@ namespace
         engine.submit_order(
             make_order(1, OrderSide::Buy, OrderType::Limit, 100, 10));
 
-        auto result = engine.cancel_order(1);
+        auto result = engine.cancel_order(1, 1, 5001);
 
         assert(was_accepted(result));
         assert(result.trades.empty());
@@ -301,7 +301,7 @@ namespace
         engine.submit_order(
             make_order(1, OrderSide::Sell, OrderType::Limit, 105, 8));
 
-        auto result = engine.cancel_order(1);
+        auto result = engine.cancel_order(1, 1, 5001);
 
         assert(was_accepted(result));
         assert(result.reports.size() == 1);
@@ -334,7 +334,7 @@ namespace
         assert(partially_filled != nullptr);
         assert(partially_filled->remaining_quantity == 5);
 
-        auto result = engine.cancel_order(2);
+        auto result = engine.cancel_order(2, 2, 5002);
 
         assert(was_accepted(result));
         assert(result.reports.size() == 1);
@@ -356,7 +356,7 @@ namespace
     {
         MatchingEngine engine(make_instrument());
 
-        auto result = engine.cancel_order(999);
+        auto result = engine.cancel_order(999, 1, 5003);
 
         assert(!was_accepted(result));
         assert(result.trades.empty());
@@ -377,11 +377,11 @@ namespace
         engine.submit_order(
             make_order(1, OrderSide::Buy, OrderType::Limit, 100, 10));
 
-        auto first_result = engine.cancel_order(1);
+        auto first_result = engine.cancel_order(1, 1, 5001);
 
         assert(was_accepted(first_result));
 
-        auto second_result = engine.cancel_order(1);
+        auto second_result = engine.cancel_order(1, 1, 5002);
 
         assert(!was_accepted(second_result));
         assert(second_result.reports.size() == 1);
@@ -405,7 +405,7 @@ namespace
         engine.submit_order(
             make_order(3, OrderSide::Sell, OrderType::Limit, 100, 5));
 
-        auto cancel_result = engine.cancel_order(1);
+        auto cancel_result = engine.cancel_order(1, 1, 5001);
 
         assert(was_accepted(cancel_result));
         assert(engine.order_book().size() == 2);
@@ -441,7 +441,7 @@ namespace
         assert(engine.order_book().best_bid_price() == 105);
         assert(engine.order_book().best_ask_price() == 110);
 
-        auto result = engine.cancel_order(2);
+        auto result = engine.cancel_order(2, 2, 5002);
 
         assert(was_accepted(result));
         assert(engine.order_book().size() == 2);
@@ -469,7 +469,7 @@ namespace
         engine.submit_order(
             make_order(2, OrderSide::Buy, OrderType::Limit, 100, 10));
 
-        auto result = engine.modify_order(1, 100, 5);
+        auto result = engine.modify_order(1, 1, 5101, 100, 5);
 
         assert(was_accepted(result));
         assert(result.trades.empty());
@@ -499,7 +499,7 @@ namespace
         engine.submit_order(
             make_order(2, OrderSide::Buy, OrderType::Limit, 100, 5));
 
-        auto result = engine.modify_order(1, 100, 10);
+        auto result = engine.modify_order(1, 1, 5102, 100, 10);
 
         assert(was_accepted(result));
 
@@ -525,7 +525,7 @@ namespace
         engine.submit_order(
             make_order(2, OrderSide::Buy, OrderType::Limit, 100, 10));
 
-        auto result = engine.modify_order(1, 105, 10);
+        auto result = engine.modify_order(1, 1, 5103, 105, 10);
 
         assert(was_accepted(result));
         assert(result.trades.empty());
@@ -557,7 +557,7 @@ namespace
         assert(before->original_quantity == 10);
         assert(before->remaining_quantity == 5);
 
-        auto result = engine.modify_order(2, 100, 12);
+        auto result = engine.modify_order(2, 2, 5104, 100, 12);
 
         assert(was_accepted(result));
         assert(result.trades.empty());
@@ -587,7 +587,7 @@ namespace
         engine.submit_order(
             make_order(2, OrderSide::Buy, OrderType::Limit, 100, 10));
 
-        auto result = engine.modify_order(2, 100, 4);
+        auto result = engine.modify_order(2, 2, 5105, 100, 4);
 
         assert(!was_accepted(result));
         assert(result.trades.empty());
@@ -614,7 +614,7 @@ namespace
         engine.submit_order(
             make_order(2, OrderSide::Buy, OrderType::Limit, 100, 10));
 
-        auto result = engine.modify_order(2, 100, 5);
+        auto result = engine.modify_order(2, 2, 5106, 100, 5);
 
         assert(was_accepted(result));
         assert(result.trades.empty());
@@ -644,7 +644,7 @@ namespace
             make_order(2, OrderSide::Buy, OrderType::Limit, 99, 10));
 
         // The existing buy order becomes marketable at price 101.
-        auto result = engine.modify_order(2, 101, 10);
+        auto result = engine.modify_order(2, 2, 5107, 101, 10);
 
         assert(was_accepted(result));
         assert(result.trades.size() == 1);
@@ -676,7 +676,7 @@ namespace
     {
         MatchingEngine engine(make_instrument());
 
-        auto result = engine.modify_order(999, 100, 10);
+        auto result = engine.modify_order(999, 1, 5108, 100, 10);
 
         assert(!was_accepted(result));
         assert(result.trades.empty());
@@ -727,7 +727,7 @@ namespace
         engine.submit_order(make_order(1, OrderSide::Sell, OrderType::Limit, 100, 5, 42));
         engine.submit_order(make_order(2, OrderSide::Buy, OrderType::Limit, 99, 5, 42));
 
-        auto result = engine.modify_order(2, 100, 5);
+        auto result = engine.modify_order(2, 42, 5201, 100, 5);
 
         assert(result.trades.empty());
         assert(engine.order_book().find_order(1) != nullptr);
@@ -736,6 +736,57 @@ namespace
         assert(result.reports.back().leaves_quantity == 5);
     }
 
+
+
+    void test_client_cannot_cancel_another_clients_order()
+    {
+        MatchingEngine engine(make_instrument());
+
+        engine.submit_order(
+            make_order(1, OrderSide::Buy, OrderType::Limit, 100, 10, 7));
+
+        auto result = engine.cancel_order(1, 8, 9001);
+
+        assert(!was_accepted(result));
+        assert(result.trades.empty());
+        assert(result.reports.size() == 1);
+        assert(result.reports[0].event_type == OrderEventType::Rejected);
+        assert(result.reports[0].client_id == 8);
+        assert(result.reports[0].client_request_id == 9001);
+
+        const Order *order = engine.order_book().find_order(1);
+        assert(order != nullptr);
+        assert(order->client_id == 7);
+        assert(order->remaining_quantity == 10);
+
+        std::cout << "[PASS] Client cannot cancel another client's order\n";
+    }
+
+    void test_client_cannot_modify_another_clients_order()
+    {
+        MatchingEngine engine(make_instrument());
+
+        engine.submit_order(
+            make_order(1, OrderSide::Buy, OrderType::Limit, 100, 10, 7));
+
+        auto result = engine.modify_order(1, 8, 9002, 101, 15);
+
+        assert(!was_accepted(result));
+        assert(result.trades.empty());
+        assert(result.reports.size() == 1);
+        assert(result.reports[0].event_type == OrderEventType::Rejected);
+        assert(result.reports[0].client_id == 8);
+        assert(result.reports[0].client_request_id == 9002);
+
+        const Order *order = engine.order_book().find_order(1);
+        assert(order != nullptr);
+        assert(order->client_id == 7);
+        assert(order->limit_price == 100);
+        assert(order->original_quantity == 10);
+        assert(order->remaining_quantity == 10);
+
+        std::cout << "[PASS] Client cannot modify another client's order\n";
+    }
 
 }
 
@@ -771,6 +822,8 @@ int main()
     test_self_trade_cancels_incoming_order();
     test_self_trade_after_partial_fill_cancels_remainder();
     test_self_trade_during_marketable_modification();
+    test_client_cannot_cancel_another_clients_order();
+    test_client_cannot_modify_another_clients_order();
 
     std::cout << "\nAll MatchingEngine tests passed.\n";
 

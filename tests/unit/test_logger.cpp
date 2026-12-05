@@ -50,10 +50,10 @@ namespace
             engine.submit_order(make_order(101, 7, OrderSide::Buy, 12500, 10));
             engine.submit_order(make_order(102, 8, OrderSide::Sell, 12500, 4));
             engine.submit_order(make_order(103, 9, OrderSide::Buy, 12000, 2));
-            engine.modify_order(103, 12100, 3);
-            engine.cancel_order(103);
+            engine.modify_order(103, 9, 5004, 12100, 3);
+            engine.cancel_order(103, 9, 5005);
             engine.submit_order(make_order(104, 10, OrderSide::Sell, 0, 1));
-            engine.cancel_order(101);
+            engine.cancel_order(101, 7, 5006);
         }
 
         const std::string orders = read_file(config.orders_log);
