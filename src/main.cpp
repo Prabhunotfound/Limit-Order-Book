@@ -46,9 +46,9 @@ int main()
         engine.submit_order(make_limit_order(2, 202, OrderSide::Sell, 100, 4));
         engine.submit_order(make_limit_order(3, 303, OrderSide::Sell, 99, 3));
         engine.submit_order(make_limit_order(4, 404, OrderSide::Buy, 95, 5));
-        engine.modify_order(4, 96, 6);
-        engine.cancel_order(1);
-        engine.cancel_order(4);
+        engine.modify_order(4, 1, 5004, 96, 6);
+        engine.cancel_order(1, 1, 5005);
+        engine.cancel_order(4, 1, 5006);
 
         if (logger)
             logger->log_exchange("INFO", "Exchange stopped");
