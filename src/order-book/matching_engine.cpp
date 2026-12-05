@@ -199,96 +199,166 @@ namespace exchange
         return result;
     }
 
-    OrderProcessingResult MatchingEngine::cancel_order(OrderId order_id)
+    OrderProcessingResult MatchingEngine::cancel_order(
+        OrderId order_id,
+        ClientId client_id,
+        ClientRequestId client_request_id)
     {
         OrderProcessingResult result;
         const Order *active = order_book_.find_order(order_id);
 
-        if (active == nullptr)
+        auto reject = [&](const std::string &reason)
         {
             Order unknown{};
             unknown.id = order_id;
-            record_order_event(result, unknown,
-                               {order_id, 0, 0, OrderEventType::Rejected, std::nullopt, 0, 0, 0,
-                                std::nullopt, std::nullopt, "Order not found or no longer active",
-                                next_event_sequence_++},
-                               false);
+
+            record_order_event(
+                result,
+                unknown,
+                {order_id, client_id, client_request_id, OrderEventType::Rejected,
+                 std::nullopt, 0, 0, 0, std::nullopt, std::nullopt,
+                 reason, next_event_sequence_++},
+                false);
+        };
+
+        if (active == nullptr)
+        {
+            reject("Order not found or no longer active");
+            return result;
+        }
+
+        if (active->client_id != client_id)
+        {
+            reject("Order does not belong to requesting client");
             return result;
         }
 
         Order order = *active;
+
         if (!order_book_.remove_order(order_id))
             throw std::logic_error("Failed to remove active order");
 
         order.status = OrderStatus::Cancelled;
-        record_order_event(result, order,
-                           {order.id, order.client_id, order.client_request_id, OrderEventType::Cancelled,
-                            OrderStatus::Cancelled, 0, order.original_quantity - order.remaining_quantity,
-                            order.remaining_quantity, std::nullopt, std::nullopt, "", next_event_sequence_++});
+
+        record_order_event(
+            result,
+            order,
+            {order.id, client_id, client_request_id, OrderEventType::Cancelled,
+             OrderStatus::Cancelled, 0,
+             order.original_quantity - order.remaining_quantity,
+             order.remaining_quantity, std::nullopt, std::nullopt,
+             "", next_event_sequence_++});
+
         return result;
     }
 
-    OrderProcessingResult MatchingEngine::modify_order(OrderId order_id, Price new_price, Quantity new_total_quantity)
+    OrderProcessingResult MatchingEngine::modify_order(
+        OrderId order_id,
+        ClientId client_id,
+        ClientRequestId client_request_id,
+        Price new_price,
+        Quantity new_total_quantity)
     {
         OrderProcessingResult result;
         const Order *active = order_book_.find_order(order_id);
 
-        if (active == nullptr)
+        auto reject = [&](const std::string &reason)
         {
             Order unknown{};
             unknown.id = order_id;
-            record_order_event(result, unknown,
-                               {order_id, 0, 0, OrderEventType::Rejected, std::nullopt, 0, 0, 0,
-                                std::nullopt, std::nullopt, "Order not found or no longer active",
-                                next_event_sequence_++},
-                               false);
+
+            record_order_event(
+                result,
+                unknown,
+                {order_id, client_id, client_request_id, OrderEventType::Rejected,
+                 std::nullopt, 0, 0, 0, std::nullopt, std::nullopt,
+                 reason, next_event_sequence_++},
+                false);
+        };
+
+        if (active == nullptr)
+        {
+            reject("Order not found or no longer active");
+            return result;
+        }
+
+        if (active->client_id != client_id)
+        {
+            reject("Order does not belong to requesting client");
             return result;
         }
 
         Order modified = *active;
         const Quantity filled = modified.original_quantity - modified.remaining_quantity;
-        auto reject = [&](const std::string &reason)
+
+        auto reject_modification = [&](const std::string &reason)
         {
-            record_order_event(result, modified,
-                               {modified.id, modified.client_id, modified.client_request_id,
-                                OrderEventType::Rejected, std::nullopt, 0, filled, modified.remaining_quantity,
-                                std::nullopt, std::nullopt, reason, next_event_sequence_++});
+            record_order_event(
+                result,
+                modified,
+                {modified.id, client_id, client_request_id,
+                 OrderEventType::Rejected, std::nullopt, 0, filled,
+                 modified.remaining_quantity, std::nullopt, std::nullopt,
+                 reason, next_event_sequence_++});
         };
 
         if (new_price <= 0)
-            reject("Invalid limit price");
+            reject_modification("Invalid limit price");
         else if (new_total_quantity == 0)
-            reject("Order quantity must be positive");
+            reject_modification("Order quantity must be positive");
         else if (new_total_quantity < filled)
-            reject("New total quantity cannot be below already-filled quantity");
+            reject_modification("New total quantity cannot be below already-filled quantity");
         else if (new_total_quantity == filled)
         {
             if (!order_book_.remove_order(order_id))
                 throw std::logic_error("Failed to remove order during modification");
+
             modified.status = OrderStatus::Cancelled;
-            record_order_event(result, modified,
-                               {modified.id, modified.client_id, modified.client_request_id,
-                                OrderEventType::Cancelled, OrderStatus::Cancelled, 0, filled,
-                                modified.remaining_quantity, std::nullopt, std::nullopt,
-                                "Remaining quantity cancelled by modification", next_event_sequence_++});
+
+            record_order_event(
+                result,
+                modified,
+                {modified.id, client_id, client_request_id,
+                 OrderEventType::Cancelled, OrderStatus::Cancelled, 0,
+                 filled, modified.remaining_quantity, std::nullopt, std::nullopt,
+                 "Remaining quantity cancelled by modification",
+                 next_event_sequence_++});
         }
         else if (new_total_quantity < instrument_.minimum_order_quantity)
-            reject("Order quantity below minimum");
+            reject_modification("Order quantity below minimum");
         else if (new_total_quantity % instrument_.quantity_step != 0)
-            reject("Order quantity violates instrument quantity step");
-        else if (order_book_.modify_order(order_id, new_price, new_total_quantity) == OrderModificationResult::Rejected)
-            reject("Order book rejected the requested modification");
+            reject_modification("Order quantity violates instrument quantity step");
+        else if (order_book_.modify_order(order_id, new_price, new_total_quantity) ==
+                 OrderModificationResult::Rejected)
+            reject_modification("Order book rejected the requested modification");
         else
         {
-            modified = *order_book_.find_order(order_id);
-            record_order_event(result, modified,
-                               {modified.id, modified.client_id, modified.client_request_id,
-                                OrderEventType::Modified, modified.status, 0, filled, modified.remaining_quantity,
-                                std::nullopt, std::nullopt, "", next_event_sequence_++});
+            Order *updated = order_book_.find_order(order_id);
 
-            const OrderSide opposite = (modified.side == OrderSide::Buy) ? OrderSide::Sell : OrderSide::Buy;
+            if (updated == nullptr)
+                throw std::logic_error("Modified order not found in order book");
+
+            updated->client_request_id = client_request_id;
+            modified = *updated;
+
+            record_order_event(
+                result,
+                modified,
+                {modified.id, client_id, client_request_id,
+                 OrderEventType::Modified, modified.status, 0,
+                 filled, modified.remaining_quantity, std::nullopt, std::nullopt,
+                 "", next_event_sequence_++});
+
+            const OrderSide opposite =
+                (modified.side == OrderSide::Buy) ? OrderSide::Sell : OrderSide::Buy;
+
             const Order *best = order_book_.best_order(opposite);
-            const bool marketable = (best != nullptr) && ((modified.side == OrderSide::Buy) ? new_price >= *best->limit_price : new_price <= *best->limit_price);
+
+            const bool marketable =
+                (best != nullptr) &&
+                ((modified.side == OrderSide::Buy)
+                     ? new_price >= *best->limit_price
+                     : new_price <= *best->limit_price);
 
             if (marketable)
             {
@@ -296,11 +366,14 @@ namespace exchange
                     throw std::logic_error("Failed to remove marketable modified order");
 
                 match_order(modified, result);
+
                 if (modified.remaining_quantity > 0)
                 {
-                    modified.status = (modified.original_quantity > modified.remaining_quantity)
-                                          ? OrderStatus::PartiallyFilled
-                                          : OrderStatus::Open;
+                    modified.status =
+                        (modified.original_quantity > modified.remaining_quantity)
+                            ? OrderStatus::PartiallyFilled
+                            : OrderStatus::Open;
+
                     if (!order_book_.add_order(std::move(modified)))
                         throw std::logic_error("Failed to rest remaining modified order");
                 }

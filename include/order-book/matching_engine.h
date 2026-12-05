@@ -41,9 +41,8 @@ namespace exchange
         void set_event_handler(std::function<void(const ExchangeEvent &)> handler);
 
         OrderProcessingResult submit_order(Order order);
-        OrderProcessingResult cancel_order(OrderId order_id);
-        OrderProcessingResult modify_order(OrderId order_id, Price new_price, Quantity new_total_quantity);
-
+        OrderProcessingResult cancel_order(OrderId order_id, ClientId client_id, ClientRequestId client_request_id);
+        OrderProcessingResult modify_order(OrderId order_id, ClientId client_id, ClientRequestId client_request_id, Price new_price, Quantity new_total_quantity);
         const OrderBook &order_book() const;
         const Instrument &instrument() const;
     };
