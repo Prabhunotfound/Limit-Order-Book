@@ -13,28 +13,38 @@ INCLUDE_DIR := include
 BUILD_ROOT := build
 TEST_DIRS := tests/unit tests/integration
 
-# Application
+# Applications
 APP_NAME := exchange
+CLIENT_NAME := trading_client
 
 # Build configuration: debug (default) or release
 BUILD ?= debug
 
 BUILD_DIR := $(BUILD_ROOT)/$(BUILD)
 TARGET := $(BUILD_DIR)/$(APP_NAME)
+CLIENT_TARGET := $(BUILD_DIR)/$(CLIENT_NAME)
 
 # ============================================================
 # Source and Object Files
 # ============================================================
 
-# Recursively discover production source files
+# Discover all production source files
 SOURCES := $(sort $(shell find $(SRC_DIR) -type f -name '*.cpp' 2>/dev/null))
 
-# Application object files (preserve directory structure)
-OBJECTS := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(SOURCES))
-DEPENDS := $(OBJECTS:.o=.d)
+# Server sources: everything except client-specific sources
+SERVER_SOURCES := $(filter-out $(SRC_DIR)/client/%,$(SOURCES))
+SERVER_OBJECTS := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(SERVER_SOURCES))
 
-# Production sources excluding application entry point
-LIB_SOURCES := $(filter-out $(SRC_DIR)/main.cpp,$(SOURCES))
+# Client sources: client implementation and shared configuration
+CLIENT_SOURCES := $(sort $(shell find $(SRC_DIR)/client -type f -name '*.cpp' 2>/dev/null) \
+                   $(SRC_DIR)/infrastructure/config.cpp)
+CLIENT_OBJECTS := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(CLIENT_SOURCES))
+
+# Shared library sources: exclude both application entry points
+LIB_SOURCES := $(filter-out $(SRC_DIR)/main.cpp $(SRC_DIR)/client/%,$(SOURCES))
+
+# Generated header dependencies
+DEPENDS := $(sort $(SERVER_OBJECTS:.o=.d) $(CLIENT_OBJECTS:.o=.d))
 
 # ============================================================
 # Compiler and Linker Flags
@@ -48,7 +58,6 @@ CPPFLAGS := -I$(INCLUDE_DIR) \
 
 COMMON_FLAGS := -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -pthread
 
-# Configuration-specific flags
 ifeq ($(BUILD),debug)
     CXXFLAGS := $(COMMON_FLAGS) -O0 -g3
 else ifeq ($(BUILD),release)
@@ -63,59 +72,74 @@ LDFLAGS := -pthread
 # Unit and Integration Test Configuration
 # ============================================================
 
-# Recursively discover test source files
 TEST_SOURCES := $(sort $(shell find $(TEST_DIRS) -type f -name 'test_*.cpp' 2>/dev/null))
-
-# Generate test executable paths while preserving directory structure
 TEST_TARGETS := $(patsubst tests/%.cpp,$(BUILD_DIR)/test_%.out,$(TEST_SOURCES))
 
 # ============================================================
 # Targets
 # ============================================================
 
-.PHONY: all debug release run test clean help
+.PHONY: all debug release client run run-client test clean help
 
-# Default build
+# Default: build exchange server
 all: $(TARGET)
 
-# Debug build
 debug:
 	$(MAKE) BUILD=debug all
 
-# Release build
 release:
 	$(MAKE) BUILD=release all
 
 # ============================================================
-# Application Build
+# Server Build
 # ============================================================
 
-# Link executable
-$(TARGET): $(OBJECTS)
-	@if [ -z "$(SOURCES)" ]; then \
-		echo "Error: No C++ source files found in $(SRC_DIR)/"; \
+$(TARGET): $(SERVER_OBJECTS)
+	@if [ -z "$(SERVER_SOURCES)" ]; then \
+		echo "Error: No server source files found."; \
 		exit 1; \
 	fi
-	$(CXX) $(OBJECTS) $(LDFLAGS) -o $@
-	@echo "Build successful: $@"
+	$(CXX) $(SERVER_OBJECTS) $(LDFLAGS) -o $@
+	@echo "Exchange server build successful: $@"
 
-# Compile source files
+# ============================================================
+# Client Build
+# ============================================================
+
+client: $(CLIENT_TARGET)
+
+$(CLIENT_TARGET): $(CLIENT_OBJECTS)
+	@if [ -z "$(CLIENT_SOURCES)" ]; then \
+		echo "Error: No client source files found."; \
+		exit 1; \
+	fi
+	$(CXX) $(CLIENT_OBJECTS) $(LDFLAGS) -o $@
+	@echo "Trading client build successful: $@"
+
+# ============================================================
+# Compilation
+# ============================================================
+
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
-# Include generated header dependencies
 -include $(DEPENDS)
 
-# Run application
+# ============================================================
+# Run Applications
+# ============================================================
+
 run: $(TARGET)
 	./$(TARGET)
 
+run-client: $(CLIENT_TARGET)
+	./$(CLIENT_TARGET)
+
 # ============================================================
-# Unit and Integration Tests
+# Tests
 # ============================================================
 
-# Build and execute all discovered tests
 test: $(TEST_TARGETS)
 	@set -e; \
 	if [ -z "$(TEST_TARGETS)" ]; then \
@@ -128,7 +152,6 @@ test: $(TEST_TARGETS)
 		./$$test; \
 	done
 
-# Build individual test executables
 $(BUILD_DIR)/test_%.out: tests/%.cpp $(LIB_SOURCES)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< \
@@ -149,18 +172,20 @@ help:
 	@echo "Mini Electronic Trading Exchange - Build System"
 	@echo ""
 	@echo "Targets:"
-	@echo "  all           Build using selected configuration (default: debug)"
-	@echo "  debug         Build debug executable"
-	@echo "  release       Build optimized release executable"
-	@echo "  run           Build and run the exchange"
+	@echo "  all           Build exchange server"
+	@echo "  debug         Build debug server"
+	@echo "  release       Build release server"
+	@echo "  client        Build trading client"
+	@echo "  run           Build and run exchange server"
+	@echo "  run-client    Build and run trading client"
 	@echo "  test          Discover, build and run all tests"
 	@echo "  clean         Remove generated build artifacts"
 	@echo "  help          Display available targets"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make"
-	@echo "  make debug"
-	@echo "  make release"
-	@echo "  make BUILD=release"
+	@echo "  make client"
+	@echo "  make run"
+	@echo "  make run-client"
 	@echo "  make test"
 	@echo "  make clean"
