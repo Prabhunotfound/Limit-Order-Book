@@ -4,7 +4,8 @@
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
-
+#include <cstdint>
+#include <limits>
 #include <array>
 #include <charconv>
 #include <cerrno>
@@ -136,6 +137,67 @@ namespace
         }
     };
 
+    class SessionIdGenerator
+    {
+    private:
+        exchange::ClientId client_id_;
+        std::uint32_t order_counter_{0};
+        exchange::ClientRequestId request_counter_{0};
+
+    public:
+        explicit SessionIdGenerator(exchange::ClientId client_id)
+            : client_id_(client_id)
+        {
+            if (client_id_ == 0 ||
+                client_id_ > std::numeric_limits<std::uint32_t>::max())
+            {
+                throw std::invalid_argument("Client ID exceeds supported range");
+            }
+        }
+
+        exchange::OrderId next_order_id()
+        {
+            if (order_counter_ == std::numeric_limits<std::uint32_t>::max())
+                throw std::overflow_error("Order ID counter exhausted");
+
+            ++order_counter_;
+
+            return (static_cast<exchange::OrderId>(client_id_) << 32U) |
+                   static_cast<exchange::OrderId>(order_counter_);
+        }
+
+        exchange::ClientRequestId next_request_id()
+        {
+            if (request_counter_ ==
+                std::numeric_limits<exchange::ClientRequestId>::max())
+            {
+                throw std::overflow_error("Request ID counter exhausted");
+            }
+
+            return ++request_counter_;
+        }
+
+        exchange::OrderId peek_next_order_id() const
+        {
+            if (order_counter_ == std::numeric_limits<std::uint32_t>::max())
+                throw std::overflow_error("Order ID counter exhausted");
+
+            return (static_cast<exchange::OrderId>(client_id_) << 32U) |
+                   static_cast<exchange::OrderId>(order_counter_ + 1);
+        }
+
+        exchange::ClientRequestId peek_next_request_id() const
+        {
+            if (request_counter_ ==
+                std::numeric_limits<exchange::ClientRequestId>::max())
+            {
+                throw std::overflow_error("Request ID counter exhausted");
+            }
+
+            return request_counter_ + 1;
+        }
+    };
+
     exchange::ClientId parse_welcome(const std::string &message)
     {
         constexpr const char prefix[] = "WELCOME,";
@@ -163,36 +225,27 @@ int main()
 {
     try
     {
-        const exchange::ExchangeConfig config =
-            exchange::load_config("config/exchange.conf");
+        const exchange::ExchangeConfig config = exchange::load_config("config/exchange.conf");
 
         std::cout << "========================================\n";
         std::cout << "       MINI ELECTRONIC EXCHANGE\n";
         std::cout << "========================================\n\n";
-
-        std::cout << "Connecting to exchange at "
-                  << config.network.host << ':'
-                  << config.network.port << "...\n\n";
+        std::cout << "Connecting to exchange at " << config.network.host << ':' << config.network.port << "...\n\n";
 
         TCPConnection connection;
 
-        connection.connect_to(
-            config.network.host,
-            config.network.port);
+        connection.connect_to(config.network.host, config.network.port);
 
         std::cout << "TCP connection established.\n";
 
-        const std::string welcome_message =
-            connection.receive_line(config.network.max_message_size);
+        const std::string welcome_message = connection.receive_line(config.network.max_message_size);
 
-        const exchange::ClientId client_id =
-            parse_welcome(welcome_message);
-
+        const exchange::ClientId client_id = parse_welcome(welcome_message);
+        SessionIdGenerator id_generator(client_id);
         std::cout << "\nConnected successfully.\n\n";
-
-        std::cout << "Server assigned Client ID: "
-                  << client_id << '\n';
-
+        std::cout << "Server assigned Client ID: " << client_id << '\n';
+        std::cout << "Next Order ID: " << id_generator.peek_next_order_id() << '\n';
+        std::cout << "Next Request ID: " << id_generator.peek_next_request_id() << '\n';
         std::cout << "\nTrading session initialized.\n";
         std::cout << "Press Enter to disconnect...";
 
@@ -205,8 +258,7 @@ int main()
     }
     catch (const std::exception &error)
     {
-        std::cerr << "\nTrading client error: "
-                  << error.what() << '\n';
+        std::cerr << "\nTrading client error: " << error.what() << '\n';
 
         return 1;
     }
