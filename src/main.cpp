@@ -337,6 +337,22 @@ int main()
 
                     client_connections.emplace(client_id, event.client_fd);
 
+                    try
+                    {
+                        server.send_message(
+                            event.client_fd,
+                            "WELCOME," + std::to_string(client_id) + "\n");
+                    }
+                    catch (const std::exception &error)
+                    {
+                        std::cerr << "Failed to initialize client connection: "
+                                  << error.what() << '\n';
+
+                        client_connections.erase(client_id);
+                        sessions.erase(event.client_fd);
+                        continue;
+                    }
+
                     std::cout << "Client connected. Client ID: "
                               << client_id << '\n';
 
