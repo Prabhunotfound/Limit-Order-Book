@@ -156,9 +156,18 @@ namespace
         return output.str();
     }
 
-    std::string serialize_result(
-        const exchange::OrderProcessingResult &result,
-        exchange::ClientId recipient_id)
+    exchange::ClientRequestId get_request_id(
+        const ProtocolMessage &message)
+    {
+        return std::visit(
+            [](const auto &request)
+            {
+                return request.client_request_id;
+            },
+            message);
+    }
+
+    std::string serialize_result(const exchange::OrderProcessingResult &result, exchange::ClientId recipient_id, exchange::ClientRequestId request_id)
     {
         std::vector<std::pair<exchange::EventSequence, std::string>> records;
 
@@ -192,6 +201,7 @@ namespace
         for (const auto &record : records)
             response += record.second;
 
+        response += "DONE," + std::to_string(request_id) + "\n";
         return response;
     }
 
@@ -394,14 +404,12 @@ int main()
 
                             active_request_client_id.reset();
 
-                            // Send this client's reports and trade records.
-                            const std::string response =
-                                serialize_result(result, session.client_id);
+                            const std::string response = serialize_result(
+                                result,
+                                session.client_id,
+                                get_request_id(message));
 
-                            if (!response.empty())
-                            {
-                                server.send_message(event.client_fd, response);
-                            }
+                            server.send_message(event.client_fd, response);
 
                             // Send fill notifications to other connected clients.
                             flush_pending_reports(

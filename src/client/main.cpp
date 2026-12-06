@@ -320,16 +320,32 @@ int main()
         if (price_input <= 0 || quantity_input <= 0)
             throw std::invalid_argument("Price and quantity must be positive");
 
-        const std::string request = create_limit_order_request(id_generator, side,
-                                                               static_cast<exchange::Price>(price_input),
-                                                               static_cast<exchange::Quantity>(quantity_input));
+        const exchange::ClientRequestId request_id =
+            id_generator.peek_next_request_id();
+
+        const std::string request = create_limit_order_request(
+            id_generator,
+            side,
+            static_cast<exchange::Price>(price_input),
+            static_cast<exchange::Quantity>(quantity_input));
 
         std::cout << "\nSubmitting order...\n";
         connection.send_message(request);
-        const std::string response = connection.receive_line(config.network.max_message_size);
 
-        client::display_server_message(
-            client::parse_server_message(response));
+        const std::string done_marker =
+            "DONE," + std::to_string(request_id);
+
+        while (true)
+        {
+            const std::string response =
+                connection.receive_line(config.network.max_message_size);
+
+            if (response == done_marker)
+                break;
+
+            client::display_server_message(
+                client::parse_server_message(response));
+        }
         std::cout << "\nPress Enter to disconnect...";
 
         std::string input;
