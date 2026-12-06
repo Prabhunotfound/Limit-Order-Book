@@ -1,4 +1,4 @@
-
+#include "client/response.h"
 #include "config.h"
 #include "types.h"
 #include <arpa/inet.h>
@@ -127,6 +127,35 @@ namespace
             }
         }
 
+        void send_message(const std::string &message)
+        {
+            std::size_t total_sent = 0;
+
+            while (total_sent < message.size())
+            {
+                const ssize_t bytes_sent = send(
+                    socket_fd_,
+                    message.data() + total_sent,
+                    message.size() - total_sent,
+                    MSG_NOSIGNAL);
+
+                if (bytes_sent > 0)
+                {
+                    total_sent += static_cast<std::size_t>(bytes_sent);
+                    continue;
+                }
+
+                if (bytes_sent == -1 && errno == EINTR)
+                    continue;
+
+                if (bytes_sent == 0)
+                    throw std::runtime_error("Socket closed during send");
+
+                throw std::system_error(
+                    errno, std::generic_category(), "send");
+            }
+        }
+
         void close() noexcept
         {
             if (socket_fd_ != -1)
@@ -198,6 +227,26 @@ namespace
         }
     };
 
+    std::string create_limit_order_request(
+        SessionIdGenerator &id_generator,
+        const std::string &side,
+        exchange::Price price,
+        exchange::Quantity quantity)
+    {
+        const exchange::OrderId order_id =
+            id_generator.next_order_id();
+
+        const exchange::ClientRequestId request_id =
+            id_generator.next_request_id();
+
+        return "NEW," +
+               std::to_string(order_id) + "," +
+               std::to_string(request_id) + "," +
+               side + ",LIMIT," +
+               std::to_string(price) + "," +
+               std::to_string(quantity) + "\n";
+    }
+
     exchange::ClientId parse_welcome(const std::string &message)
     {
         constexpr const char prefix[] = "WELCOME,";
@@ -246,10 +295,45 @@ int main()
         std::cout << "Server assigned Client ID: " << client_id << '\n';
         std::cout << "Next Order ID: " << id_generator.peek_next_order_id() << '\n';
         std::cout << "Next Request ID: " << id_generator.peek_next_request_id() << '\n';
+
         std::cout << "\nTrading session initialized.\n";
-        std::cout << "Press Enter to disconnect...";
+
+        std::string side;
+        std::int64_t price_input{};
+        std::int64_t quantity_input{};
+
+        std::cout << "\nPLACE LIMIT ORDER\n";
+        std::cout << "-----------------\n";
+        std::cout << "Side (BUY/SELL): ";
+        std::cin >> side;
+        std::cout << "Price: ";
+        std::cin >> price_input;
+        std::cout << "Quantity: ";
+        std::cin >> quantity_input;
+
+        if (!std::cin)
+            throw std::runtime_error("Invalid order input");
+
+        if (side != "BUY" && side != "SELL")
+            throw std::invalid_argument("Side must be BUY or SELL");
+
+        if (price_input <= 0 || quantity_input <= 0)
+            throw std::invalid_argument("Price and quantity must be positive");
+
+        const std::string request = create_limit_order_request(id_generator, side,
+                                                               static_cast<exchange::Price>(price_input),
+                                                               static_cast<exchange::Quantity>(quantity_input));
+
+        std::cout << "\nSubmitting order...\n";
+        connection.send_message(request);
+        const std::string response = connection.receive_line(config.network.max_message_size);
+
+        client::display_server_message(
+            client::parse_server_message(response));
+        std::cout << "\nPress Enter to disconnect...";
 
         std::string input;
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         std::getline(std::cin, input);
 
         std::cout << "\nDisconnecting from exchange...\n";
