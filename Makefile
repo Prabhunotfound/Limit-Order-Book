@@ -68,6 +68,9 @@ endif
 
 LDFLAGS := -pthread
 
+# FTXUI libraries: used only by the trading client
+CLIENT_LDFLAGS := -lftxui-component -lftxui-dom -lftxui-screen
+
 # ============================================================
 # Unit and Integration Test Configuration
 # ============================================================
@@ -113,7 +116,7 @@ $(CLIENT_TARGET): $(CLIENT_OBJECTS)
 		echo "Error: No client source files found."; \
 		exit 1; \
 	fi
-	$(CXX) $(CLIENT_OBJECTS) $(LDFLAGS) -o $@
+	$(CXX) $(CLIENT_OBJECTS) $(LDFLAGS) $(CLIENT_LDFLAGS) -o $@
 	@echo "Trading client build successful: $@"
 
 # ============================================================
