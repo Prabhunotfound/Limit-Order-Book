@@ -341,35 +341,35 @@ namespace client
                 if (message.find("[ORDER ACCEPTED]") != std::string::npos)
                 {
                     status = "ACCEPTED";
-                    status_color = Color::Green;
+                    status_color = Color::RGB(0, 200, 0);
                 }
                 else if (message.find("[ORDER REJECTED]") != std::string::npos ||
                          message.find("[SERVER ERROR]") != std::string::npos ||
                          message.find("[OPERATION FAILED]") != std::string::npos)
                 {
                     status = "REJECTED / ERROR";
-                    status_color = Color::Red;
+                    status_color = Color::RGB(255, 60, 60);
                 }
                 else if (message.find("[ORDER PARTIALLY FILLED]") != std::string::npos)
                 {
                     status = "PARTIAL FILL";
-                    status_color = Color::Yellow;
+                    status_color = Color::RGB(255, 200, 0);
                 }
                 else if (message.find("[ORDER FILLED]") != std::string::npos ||
                          message.find("[TRADE EXECUTED]") != std::string::npos)
                 {
                     status = "EXECUTED";
-                    status_color = Color::GreenLight;
+                    status_color = Color::RGB(0, 255, 80);
                 }
                 else if (message.find("[ORDER CANCELLED]") != std::string::npos)
                 {
                     status = "CANCELLED";
-                    status_color = Color::Red;
+                    status_color = Color::RGB(255, 60, 60);
                 }
                 else if (message.find("[ORDER MODIFIED]") != std::string::npos)
                 {
                     status = "MODIFIED";
-                    status_color = Color::Cyan;
+                    status_color = Color::RGB(0, 200, 255);
                 }
 
                 rows.push_back(vbox({
