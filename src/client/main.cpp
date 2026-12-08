@@ -3,12 +3,10 @@
 #include "client/terminal_ui.h"
 #include "config.h"
 #include "types.h"
-
 #include <arpa/inet.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
-
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -88,10 +86,7 @@ namespace
                 throw std::invalid_argument("Invalid IPv4 server address: " + host);
             }
 
-            if (connect(
-                    socket_fd_,
-                    reinterpret_cast<sockaddr *>(&address),
-                    sizeof(address)) == -1)
+            if (connect(socket_fd_, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == -1)
             {
                 const int error = errno;
                 close();
@@ -135,12 +130,7 @@ namespace
         void receive_available(std::size_t max_message_size)
         {
             std::array<char, 4096> buffer{};
-
-            const ssize_t received = recv(
-                socket_fd_,
-                buffer.data(),
-                buffer.size(),
-                0);
+            const ssize_t received = recv(socket_fd_, buffer.data(), buffer.size(), 0);
 
             if (received == 0)
                 throw std::runtime_error("Server closed the connection");
@@ -153,10 +143,7 @@ namespace
                 throw std::system_error(errno, std::generic_category(), "recv");
             }
 
-            receive_buffer_.append(
-                buffer.data(),
-                static_cast<std::size_t>(received));
-
+            receive_buffer_.append(buffer.data(), static_cast<std::size_t>(received));
             extract_lines(max_message_size);
         }
 
@@ -222,8 +209,7 @@ namespace
 
         exchange::ClientRequestId next_request_id()
         {
-            if (request_counter_ ==
-                std::numeric_limits<exchange::ClientRequestId>::max())
+            if (request_counter_ == std::numeric_limits<exchange::ClientRequestId>::max())
             {
                 throw std::overflow_error("Request ID counter exhausted");
             }
@@ -236,14 +222,12 @@ namespace
             if (order_counter_ == std::numeric_limits<std::uint32_t>::max())
                 throw std::overflow_error("Order ID counter exhausted");
 
-            return (static_cast<exchange::OrderId>(client_id_) << 32U) |
-                   static_cast<exchange::OrderId>(order_counter_ + 1);
+            return (static_cast<exchange::OrderId>(client_id_) << 32U) | static_cast<exchange::OrderId>(order_counter_ + 1);
         }
 
         exchange::ClientRequestId peek_next_request_id() const
         {
-            if (request_counter_ ==
-                std::numeric_limits<exchange::ClientRequestId>::max())
+            if (request_counter_ == std::numeric_limits<exchange::ClientRequestId>::max())
             {
                 throw std::overflow_error("Request ID counter exhausted");
             }
@@ -252,62 +236,37 @@ namespace
         }
     };
 
-    std::string create_limit_order_request(
-        SessionIdGenerator &ids,
-        const std::string &side,
-        exchange::Price price,
-        exchange::Quantity quantity)
+    std::string create_limit_order_request(SessionIdGenerator &ids, const std::string &side, exchange::Price price, exchange::Quantity quantity)
     {
         const exchange::OrderId order_id = ids.next_order_id();
         const exchange::ClientRequestId request_id = ids.next_request_id();
 
-        return "NEW," +
-               std::to_string(order_id) + "," +
-               std::to_string(request_id) + "," +
-               side + ",LIMIT," +
-               std::to_string(price) + "," +
-               std::to_string(quantity) + "\n";
+        return "NEW," + std::to_string(order_id) + "," + std::to_string(request_id) + "," +
+               side + ",LIMIT," + std::to_string(price) + "," + std::to_string(quantity) + "\n";
     }
 
-    std::string create_market_order_request(
-        SessionIdGenerator &ids,
-        const std::string &side,
-        exchange::Quantity quantity)
+    std::string create_market_order_request(SessionIdGenerator &ids, const std::string &side, exchange::Quantity quantity)
     {
         const exchange::OrderId order_id = ids.next_order_id();
         const exchange::ClientRequestId request_id = ids.next_request_id();
 
-        return "NEW," +
-               std::to_string(order_id) + "," +
-               std::to_string(request_id) + "," +
-               side + ",MARKET,-," +
-               std::to_string(quantity) + "\n";
+        return "NEW," + std::to_string(order_id) + "," + std::to_string(request_id) +
+               "," + side + ",MARKET,-," + std::to_string(quantity) + "\n";
     }
 
-    std::string create_cancel_request(
-        SessionIdGenerator &ids,
-        exchange::OrderId order_id)
+    std::string create_cancel_request(SessionIdGenerator &ids, exchange::OrderId order_id)
     {
         const exchange::ClientRequestId request_id = ids.next_request_id();
 
-        return "CANCEL," +
-               std::to_string(order_id) + "," +
-               std::to_string(request_id) + "\n";
+        return "CANCEL," + std::to_string(order_id) + "," + std::to_string(request_id) + "\n";
     }
 
-    std::string create_modify_request(
-        SessionIdGenerator &ids,
-        exchange::OrderId order_id,
-        exchange::Price new_price,
-        exchange::Quantity new_total_quantity)
+    std::string create_modify_request(SessionIdGenerator &ids, exchange::OrderId order_id, exchange::Price new_price, exchange::Quantity new_total_quantity)
     {
         const exchange::ClientRequestId request_id = ids.next_request_id();
 
-        return "MODIFY," +
-               std::to_string(order_id) + "," +
-               std::to_string(request_id) + "," +
-               std::to_string(new_price) + "," +
-               std::to_string(new_total_quantity) + "\n";
+        return "MODIFY," + std::to_string(order_id) + "," + std::to_string(request_id) + "," +
+               std::to_string(new_price) + "," + std::to_string(new_total_quantity) + "\n";
     }
 
     exchange::ClientId parse_welcome(const std::string &message)
@@ -321,7 +280,6 @@ namespace
         const char *last = message.data() + message.size();
 
         exchange::ClientId client_id{};
-
         const auto [end, error] = std::from_chars(first, last, client_id);
 
         if (error != std::errc{} || end != last || client_id == 0)
@@ -339,8 +297,7 @@ namespace
         return output.str();
     }
 
-    std::vector<std::string> take_notifications(
-        const std::deque<std::string> &notifications)
+    std::vector<std::string> take_notifications(const std::deque<std::string> &notifications)
     {
         std::vector<std::string> messages;
 
@@ -349,17 +306,13 @@ namespace
             if (message.rfind("ERROR,", 0) == 0)
                 messages.push_back("[SERVER ERROR] " + message.substr(6));
             else
-                messages.push_back(format_server_message(
-                    client::parse_server_message(message)));
+                messages.push_back(format_server_message(client::parse_server_message(message)));
         }
 
         return messages;
     }
 
-    void collect_notifications(
-        TCPConnection &connection,
-        std::size_t max_message_size,
-        std::deque<std::string> &notifications)
+    void collect_notifications(TCPConnection &connection, std::size_t max_message_size, std::deque<std::string> &notifications)
     {
         while (true)
         {
@@ -464,12 +417,10 @@ namespace
             }
             else
             {
-                // Trade records sent before DONE belong to this request.
                 result_messages.push_back(format_server_message(parsed));
             }
         }
 
-        // Preserve messages received in the same TCP read after DONE.
         while (auto message = connection.pop_line())
             notifications.push_back(std::move(*message));
     }
@@ -479,112 +430,86 @@ namespace
         const std::string &field_name)
     {
         std::int64_t value{};
+        const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), value);
 
-        const auto [end, error] = std::from_chars(
-            input.data(),
-            input.data() + input.size(),
-            value);
-
-        if (error != std::errc{} ||
-            end != input.data() + input.size() ||
-            value <= 0)
+        if (error != std::errc{} || end != input.data() + input.size() || value <= 0)
         {
-            throw std::invalid_argument(
-                field_name + " must be a positive integer");
+            throw std::invalid_argument(field_name + " must be a positive integer");
         }
 
         return value;
     }
 
-    std::uint64_t parse_positive_unsigned(
-        const std::string &input,
-        const std::string &field_name)
+    std::uint64_t parse_positive_unsigned(const std::string &input, const std::string &field_name)
     {
         std::uint64_t value{};
+        const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), value);
 
-        const auto [end, error] = std::from_chars(
-            input.data(),
-            input.data() + input.size(),
-            value);
-
-        if (error != std::errc{} ||
-            end != input.data() + input.size() ||
-            value == 0)
+        if (error != std::errc{} || end != input.data() + input.size() || value == 0)
         {
-            throw std::invalid_argument(
-                field_name + " must be a positive integer");
+            throw std::invalid_argument(field_name + " must be a positive integer");
         }
 
         return value;
     }
 
-    void place_limit_order(
-        TCPConnection &connection,
-        SessionIdGenerator &ids,
-        exchange::ClientId client_id,
-        std::size_t max_message_size,
-        std::deque<std::string> &notifications,
-        const client::OrderFormData &form,
-        std::vector<std::string> &result_messages)
+    void place_limit_order(TCPConnection &connection,
+                           SessionIdGenerator &ids,
+                           exchange::ClientId client_id,
+                           std::size_t max_message_size,
+                           std::deque<std::string> &notifications,
+                           const client::OrderFormData &form,
+                           std::vector<std::string> &result_messages)
     {
         const std::int64_t price = parse_positive_integer(form.price, "Price");
         const exchange::Quantity quantity = parse_positive_unsigned(form.quantity, "Quantity");
         const exchange::ClientRequestId request_id = ids.peek_next_request_id();
-        connection.send_message(create_limit_order_request(
-            ids, form.side, static_cast<exchange::Price>(price), quantity));
-        wait_for_request(connection, client_id, request_id, max_message_size,
-                         notifications, result_messages);
+        connection.send_message(create_limit_order_request(ids, form.side, static_cast<exchange::Price>(price), quantity));
+        wait_for_request(connection, client_id, request_id, max_message_size, notifications, result_messages);
     }
 
-    void place_market_order(
-        TCPConnection &connection,
-        SessionIdGenerator &ids,
-        exchange::ClientId client_id,
-        std::size_t max_message_size,
-        std::deque<std::string> &notifications,
-        const client::OrderFormData &form,
-        std::vector<std::string> &result_messages)
+    void place_market_order(TCPConnection &connection,
+                            SessionIdGenerator &ids,
+                            exchange::ClientId client_id,
+                            std::size_t max_message_size,
+                            std::deque<std::string> &notifications,
+                            const client::OrderFormData &form,
+                            std::vector<std::string> &result_messages)
     {
         const exchange::Quantity quantity = parse_positive_unsigned(form.quantity, "Quantity");
         const exchange::ClientRequestId request_id = ids.peek_next_request_id();
         connection.send_message(create_market_order_request(ids, form.side, quantity));
-        wait_for_request(connection, client_id, request_id, max_message_size,
-                         notifications, result_messages);
+        wait_for_request(connection, client_id, request_id, max_message_size, notifications, result_messages);
     }
 
-    void modify_order(
-        TCPConnection &connection,
-        SessionIdGenerator &ids,
-        exchange::ClientId client_id,
-        std::size_t max_message_size,
-        std::deque<std::string> &notifications,
-        const client::OrderFormData &form,
-        std::vector<std::string> &result_messages)
+    void modify_order(TCPConnection &connection,
+                      SessionIdGenerator &ids,
+                      exchange::ClientId client_id,
+                      std::size_t max_message_size,
+                      std::deque<std::string> &notifications,
+                      const client::OrderFormData &form,
+                      std::vector<std::string> &result_messages)
     {
         const exchange::OrderId order_id = parse_positive_unsigned(form.order_id, "Order ID");
         const exchange::Price new_price = parse_positive_integer(form.new_price, "New price");
-        const exchange::Quantity new_quantity = parse_positive_unsigned(
-            form.new_total_quantity, "New total quantity");
+        const exchange::Quantity new_quantity = parse_positive_unsigned(form.new_total_quantity, "New total quantity");
         const exchange::ClientRequestId request_id = ids.peek_next_request_id();
         connection.send_message(create_modify_request(ids, order_id, new_price, new_quantity));
-        wait_for_request(connection, client_id, request_id, max_message_size,
-                         notifications, result_messages);
+        wait_for_request(connection, client_id, request_id, max_message_size, notifications, result_messages);
     }
 
-    void cancel_order(
-        TCPConnection &connection,
-        SessionIdGenerator &ids,
-        exchange::ClientId client_id,
-        std::size_t max_message_size,
-        std::deque<std::string> &notifications,
-        const client::OrderFormData &form,
-        std::vector<std::string> &result_messages)
+    void cancel_order(TCPConnection &connection,
+                      SessionIdGenerator &ids,
+                      exchange::ClientId client_id,
+                      std::size_t max_message_size,
+                      std::deque<std::string> &notifications,
+                      const client::OrderFormData &form,
+                      std::vector<std::string> &result_messages)
     {
         const exchange::OrderId order_id = parse_positive_unsigned(form.order_id, "Order ID");
         const exchange::ClientRequestId request_id = ids.peek_next_request_id();
         connection.send_message(create_cancel_request(ids, order_id));
-        wait_for_request(connection, client_id, request_id, max_message_size,
-                         notifications, result_messages);
+        wait_for_request(connection, client_id, request_id, max_message_size, notifications, result_messages);
     }
 
 }
@@ -593,14 +518,12 @@ int main()
 {
     try
     {
-        const exchange::ExchangeConfig config =
-            exchange::load_config("config/exchange.conf");
+        const exchange::ExchangeConfig config = exchange::load_config("config/exchange.conf");
 
         TCPConnection connection;
         connection.connect_to(config.network.host, config.network.port);
 
-        const std::string welcome =
-            connection.receive_line(config.network.max_message_size);
+        const std::string welcome = connection.receive_line(config.network.max_message_size);
         const exchange::ClientId client_id = parse_welcome(welcome);
         SessionIdGenerator ids(client_id);
         std::deque<std::string> notifications;
@@ -608,8 +531,7 @@ int main()
         bool connected = true;
         while (connected)
         {
-            const client::MainMenuAction action = client::show_main_menu(
-                client_id, config.network.host, config.network.port);
+            const client::MainMenuAction action = client::show_main_menu(client_id, config.network.host, config.network.port);
 
             if (action == client::MainMenuAction::Disconnect)
                 break;
@@ -619,8 +541,7 @@ int main()
                 std::vector<std::string> messages;
                 try
                 {
-                    collect_notifications(connection, config.network.max_message_size,
-                                          notifications);
+                    collect_notifications(connection, config.network.max_message_size, notifications);
                     messages = take_notifications(notifications);
                 }
                 catch (const std::exception &error)
@@ -633,8 +554,7 @@ int main()
 
             if (action == client::MainMenuAction::ViewSessionInformation)
             {
-                client::show_session_information(
-                    client_id, ids.peek_next_order_id(), ids.peek_next_request_id());
+                client::show_session_information(client_id, ids.peek_next_order_id(), ids.peek_next_request_id());
                 continue;
             }
 
@@ -648,20 +568,16 @@ int main()
                 switch (action)
                 {
                 case client::MainMenuAction::PlaceLimitOrder:
-                    place_limit_order(connection, ids, client_id,
-                                      config.network.max_message_size, notifications, form, result_messages);
+                    place_limit_order(connection, ids, client_id, config.network.max_message_size, notifications, form, result_messages);
                     break;
                 case client::MainMenuAction::PlaceMarketOrder:
-                    place_market_order(connection, ids, client_id,
-                                       config.network.max_message_size, notifications, form, result_messages);
+                    place_market_order(connection, ids, client_id, config.network.max_message_size, notifications, form, result_messages);
                     break;
                 case client::MainMenuAction::ModifyOrder:
-                    modify_order(connection, ids, client_id,
-                                 config.network.max_message_size, notifications, form, result_messages);
+                    modify_order(connection, ids, client_id, config.network.max_message_size, notifications, form, result_messages);
                     break;
                 case client::MainMenuAction::CancelOrder:
-                    cancel_order(connection, ids, client_id,
-                                 config.network.max_message_size, notifications, form, result_messages);
+                    cancel_order(connection, ids, client_id, config.network.max_message_size, notifications, form, result_messages);
                     break;
                 default:
                     break;
