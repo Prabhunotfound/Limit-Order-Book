@@ -13,14 +13,8 @@
 
 namespace network
 {
-    TCPServer::TCPServer(
-        const std::string &host,
-        std::uint16_t port,
-        int backlog)
-        : host_(host),
-          port_(port),
-          backlog_(backlog),
-          server_fd_(-1)
+    TCPServer::TCPServer(const std::string &host, std::uint16_t port, int backlog)
+        : host_(host), port_(port), backlog_(backlog), server_fd_(-1)
     {
         if (host_.empty())
             throw std::invalid_argument("Server host cannot be empty");
@@ -51,12 +45,7 @@ namespace network
         {
             int reuse = 1;
 
-            if (setsockopt(
-                    server_fd_,
-                    SOL_SOCKET,
-                    SO_REUSEADDR,
-                    &reuse,
-                    sizeof(reuse)) == -1)
+            if (setsockopt(server_fd_, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) == -1)
             {
                 throw std::system_error(
                     errno, std::generic_category(), "setsockopt");
@@ -66,22 +55,14 @@ namespace network
             server_addr.sin_family = AF_INET;
             server_addr.sin_port = htons(port_);
 
-            if (inet_pton(
-                    AF_INET,
-                    host_.c_str(),
-                    &server_addr.sin_addr) != 1)
+            if (inet_pton(AF_INET, host_.c_str(), &server_addr.sin_addr) != 1)
             {
-                throw std::invalid_argument(
-                    "Invalid IPv4 address: " + host_);
+                throw std::invalid_argument("Invalid IPv4 address: " + host_);
             }
 
-            if (bind(
-                    server_fd_,
-                    reinterpret_cast<sockaddr *>(&server_addr),
-                    sizeof(server_addr)) == -1)
+            if (bind(server_fd_, reinterpret_cast<sockaddr *>(&server_addr), sizeof(server_addr)) == -1)
             {
-                throw std::system_error(
-                    errno, std::generic_category(), "bind");
+                throw std::system_error(errno, std::generic_category(), "bind");
             }
 
             if (listen(server_fd_, backlog_) == -1)
@@ -89,11 +70,9 @@ namespace network
 
             const int flags = fcntl(server_fd_, F_GETFL, 0);
 
-            if (flags == -1 ||
-                fcntl(server_fd_, F_SETFL, flags | O_NONBLOCK) == -1)
+            if (flags == -1 || fcntl(server_fd_, F_SETFL, flags | O_NONBLOCK) == -1)
             {
-                throw std::system_error(
-                    errno, std::generic_category(), "fcntl");
+                throw std::system_error(errno, std::generic_category(), "fcntl");
             }
         }
         catch (...)
@@ -110,10 +89,7 @@ namespace network
             sockaddr_in client_addr{};
             socklen_t client_addr_len = sizeof(client_addr);
 
-            const int client_fd = accept(
-                server_fd_,
-                reinterpret_cast<sockaddr *>(&client_addr),
-                &client_addr_len);
+            const int client_fd = accept(server_fd_, reinterpret_cast<sockaddr *>(&client_addr), &client_addr_len);
 
             if (client_fd == -1)
             {
@@ -123,8 +99,7 @@ namespace network
                 if (errno == EAGAIN || errno == EWOULDBLOCK)
                     break;
 
-                throw std::system_error(
-                    errno, std::generic_category(), "accept");
+                throw std::system_error(errno, std::generic_category(), "accept");
             }
 
             const int flags = fcntl(client_fd, F_GETFL, 0);
@@ -137,11 +112,7 @@ namespace network
             }
 
             client_fds_.insert(client_fd);
-
-            events.push_back({ClientEventType::Connected,
-                              client_fd,
-                              {},
-                              {}});
+            events.push_back({ClientEventType::Connected, client_fd, {}, {}});
         }
     }
 
@@ -156,25 +127,18 @@ namespace network
         std::vector<pollfd> descriptors;
         descriptors.reserve(client_fds_.size() + 1);
 
-        descriptors.push_back({server_fd_,
-                               POLLIN,
-                               0});
+        descriptors.push_back({server_fd_, POLLIN, 0});
 
         for (const int client_fd : client_fds_)
         {
-            descriptors.push_back({client_fd,
-                                   POLLIN,
-                                   0});
+            descriptors.push_back({client_fd, POLLIN, 0});
         }
 
         int ready;
 
         do
         {
-            ready = poll(
-                descriptors.data(),
-                descriptors.size(),
-                timeout_ms);
+            ready = poll(descriptors.data(), descriptors.size(), timeout_ms);
         } while (ready == -1 && errno == EINTR);
 
         if (ready == -1)
@@ -209,18 +173,11 @@ namespace network
 
                 while (true)
                 {
-                    const ssize_t bytes_received = recv(
-                        client_fd,
-                        buffer,
-                        sizeof(buffer),
-                        0);
+                    const ssize_t bytes_received = recv(client_fd, buffer, sizeof(buffer), 0);
 
                     if (bytes_received > 0)
                     {
-                        received_data.append(
-                            buffer,
-                            static_cast<std::size_t>(bytes_received));
-
+                        received_data.append(buffer, static_cast<std::size_t>(bytes_received));
                         continue;
                     }
 
@@ -236,12 +193,7 @@ namespace network
                     if (errno == EAGAIN || errno == EWOULDBLOCK)
                         break;
 
-                    error = std::system_error(
-                                errno,
-                                std::generic_category(),
-                                "recv")
-                                .what();
-
+                    error = std::system_error(errno, std::generic_category(), "recv").what();
                     disconnected = true;
                     break;
                 }
@@ -264,30 +216,20 @@ namespace network
 
             if (!received_data.empty())
             {
-                events.push_back({ClientEventType::Data,
-                                  client_fd,
-                                  std::move(received_data),
-                                  {}});
+                events.push_back({ClientEventType::Data, client_fd, std::move(received_data), {}});
             }
 
             if (disconnected)
             {
                 remove_client(client_fd);
-
-                events.push_back({error.empty() ? ClientEventType::Disconnected
-                                                : ClientEventType::Error,
-                                  client_fd,
-                                  {},
-                                  std::move(error)});
+                events.push_back({error.empty() ? ClientEventType::Disconnected : ClientEventType::Error, client_fd, {}, std::move(error)});
             }
         }
 
         return events;
     }
 
-    void TCPServer::send_message(
-        int client_fd,
-        const std::string &message)
+    void TCPServer::send_message(int client_fd, const std::string &message)
     {
         if (!client_fds_.contains(client_fd))
             throw std::logic_error("Client socket is not connected");
@@ -296,11 +238,7 @@ namespace network
 
         while (total_sent < message.size())
         {
-            const ssize_t bytes_sent = send(
-                client_fd,
-                message.data() + total_sent,
-                message.size() - total_sent,
-                MSG_NOSIGNAL);
+            const ssize_t bytes_sent = send(client_fd, message.data() + total_sent, message.size() - total_sent, MSG_NOSIGNAL);
 
             if (bytes_sent > 0)
             {
@@ -311,14 +249,9 @@ namespace network
             if (bytes_sent == -1 && errno == EINTR)
                 continue;
 
-            if (bytes_sent == -1 &&
-                (errno == EAGAIN || errno == EWOULDBLOCK))
+            if (bytes_sent == -1 && (errno == EAGAIN || errno == EWOULDBLOCK))
             {
-                pollfd descriptor{
-                    client_fd,
-                    POLLOUT,
-                    0};
-
+                pollfd descriptor{client_fd, POLLOUT, 0};
                 int ready;
 
                 do
@@ -327,8 +260,7 @@ namespace network
                 } while (ready == -1 && errno == EINTR);
 
                 if (ready == -1)
-                    throw std::system_error(
-                        errno, std::generic_category(), "poll send");
+                    throw std::system_error(errno, std::generic_category(), "poll send");
 
                 if (descriptor.revents & (POLLERR | POLLHUP | POLLNVAL))
                     throw std::runtime_error("Client disconnected during send");

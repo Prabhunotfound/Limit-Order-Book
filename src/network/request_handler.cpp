@@ -1,15 +1,10 @@
-
 #include "network/request_handler.h"
-
 #include <type_traits>
 #include <utility>
 
 namespace network
 {
-    RequestHandler::RequestHandler(
-        exchange::MatchingEngine &engine,
-        exchange::ClientId client_id)
-        : engine_(engine), client_id_(client_id)
+    RequestHandler::RequestHandler(exchange::MatchingEngine &engine, exchange::ClientId client_id) : engine_(engine), client_id_(client_id)
     {
     }
 
@@ -39,19 +34,11 @@ namespace network
                 }
                 else if constexpr (std::is_same_v<T, CancelOrderRequest>)
                 {
-                    return engine_.cancel_order(
-                        request.order_id,
-                        client_id_,
-                        request.client_request_id);
+                    return engine_.cancel_order(request.order_id, client_id_, request.client_request_id);
                 }
                 else if constexpr (std::is_same_v<T, ModifyOrderRequest>)
                 {
-                    return engine_.modify_order(
-                        request.order_id,
-                        client_id_,
-                        request.client_request_id,
-                        request.new_price,
-                        request.new_total_quantity);
+                    return engine_.modify_order(request.order_id, client_id_, request.client_request_id, request.new_price, request.new_total_quantity);
                 }
             },
             message);

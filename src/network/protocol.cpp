@@ -1,6 +1,4 @@
-
 #include "network/protocol.h"
-
 #include <charconv>
 #include <stdexcept>
 #include <string_view>
@@ -16,7 +14,6 @@ namespace
 
         const char *begin = field.data();
         const char *end = begin + field.size();
-
         const auto [ptr, error] = std::from_chars(begin, end, value);
 
         if (error != std::errc{} || ptr != end)
@@ -76,8 +73,7 @@ namespace
     }
 }
 
-Protocol::Protocol(std::size_t max_message_size)
-    : max_message_size_(max_message_size)
+Protocol::Protocol(std::size_t max_message_size) : max_message_size_(max_message_size)
 {
     if (max_message_size_ == 0)
         throw std::invalid_argument("Maximum message size cannot be zero");
@@ -86,7 +82,6 @@ Protocol::Protocol(std::size_t max_message_size)
 std::vector<ProtocolMessage> Protocol::decode(const std::string &data)
 {
     std::vector<ProtocolMessage> messages;
-
     buffer_ += data;
 
     std::size_t newline_pos = 0;
@@ -137,12 +132,8 @@ ProtocolMessage Protocol::parse_message(const std::string &message) const
         if (fields.size() != 7)
             throw std::invalid_argument("NEW requires 7 fields");
 
-        const auto order_id =
-            parse_integer<exchange::OrderId>(fields[1], "order ID");
-
-        const auto request_id =
-            parse_integer<exchange::ClientRequestId>(fields[2], "client request ID");
-
+        const auto order_id = parse_integer<exchange::OrderId>(fields[1], "order ID");
+        const auto request_id = parse_integer<exchange::ClientRequestId>(fields[2], "client request ID");
         const auto side = parse_side(fields[3]);
         const auto type = parse_order_type(fields[4]);
 
@@ -150,8 +141,7 @@ ProtocolMessage Protocol::parse_message(const std::string &message) const
 
         if (type == exchange::OrderType::Limit)
         {
-            const auto parsed_price =
-                parse_integer<exchange::Price>(fields[5], "limit price");
+            const auto parsed_price = parse_integer<exchange::Price>(fields[5], "limit price");
 
             if (parsed_price <= 0)
                 throw std::invalid_argument("Limit price must be positive");
@@ -163,8 +153,7 @@ ProtocolMessage Protocol::parse_message(const std::string &message) const
             throw std::invalid_argument("Market order price must be '-'");
         }
 
-        const auto quantity =
-            parse_integer<exchange::Quantity>(fields[6], "quantity");
+        const auto quantity = parse_integer<exchange::Quantity>(fields[6], "quantity");
 
         if (order_id == 0 || request_id == 0 || quantity == 0)
             throw std::invalid_argument("Order ID, request ID and quantity must be positive");
@@ -178,11 +167,8 @@ ProtocolMessage Protocol::parse_message(const std::string &message) const
         if (fields.size() != 3)
             throw std::invalid_argument("CANCEL requires 3 fields");
 
-        const auto order_id =
-            parse_integer<exchange::OrderId>(fields[1], "order ID");
-
-        const auto request_id =
-            parse_integer<exchange::ClientRequestId>(fields[2], "client request ID");
+        const auto order_id = parse_integer<exchange::OrderId>(fields[1], "order ID");
+        const auto request_id = parse_integer<exchange::ClientRequestId>(fields[2], "client request ID");
 
         if (order_id == 0 || request_id == 0)
             throw std::invalid_argument("Order ID and request ID must be positive");
@@ -195,17 +181,10 @@ ProtocolMessage Protocol::parse_message(const std::string &message) const
         if (fields.size() != 5)
             throw std::invalid_argument("MODIFY requires 5 fields");
 
-        const auto order_id =
-            parse_integer<exchange::OrderId>(fields[1], "order ID");
-
-        const auto request_id =
-            parse_integer<exchange::ClientRequestId>(fields[2], "client request ID");
-
-        const auto new_price =
-            parse_integer<exchange::Price>(fields[3], "new price");
-
-        const auto new_quantity =
-            parse_integer<exchange::Quantity>(fields[4], "new total quantity");
+        const auto order_id = parse_integer<exchange::OrderId>(fields[1], "order ID");
+        const auto request_id = parse_integer<exchange::ClientRequestId>(fields[2], "client request ID");
+        const auto new_price = parse_integer<exchange::Price>(fields[3], "new price");
+        const auto new_quantity = parse_integer<exchange::Quantity>(fields[4], "new total quantity");
 
         if (order_id == 0 || request_id == 0)
             throw std::invalid_argument("Order ID and request ID must be positive");

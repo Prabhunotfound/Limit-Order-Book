@@ -1,6 +1,4 @@
-
 #pragma once
-
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -28,11 +26,7 @@ namespace network
     class TCPServer
     {
     public:
-        TCPServer(
-            const std::string &host,
-            std::uint16_t port,
-            int backlog = 5);
-
+        TCPServer(const std::string &host, std::uint16_t port, int backlog = 5);
         ~TCPServer();
 
         TCPServer(const TCPServer &) = delete;

@@ -1,6 +1,4 @@
-
 #pragma once
-
 #include "network/protocol.h"
 #include "order-book/matching_engine.h"
 

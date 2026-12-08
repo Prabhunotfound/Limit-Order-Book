@@ -1,9 +1,6 @@
-
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
-
 #include "order-book/types.h"
-
 #include <cstddef>
 #include <optional>
 #include <string>
