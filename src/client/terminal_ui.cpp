@@ -1,10 +1,7 @@
-
 #include "client/terminal_ui.h"
-
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/screen_interactive.hpp>
 #include <ftxui/dom/elements.hpp>
-
 #include <string>
 #include <vector>
 
@@ -17,8 +14,7 @@ namespace client
         Element header()
         {
             return vbox({text("MINI ELECTRONIC TRADING EXCHANGE") | bold | center,
-                         text("TRADING TERMINAL") | dim | center,
-                         separator()});
+                         text("TRADING TERMINAL") | dim | center, separator()});
         }
 
         Elements split_message_lines(const std::string &message)
@@ -48,18 +44,14 @@ namespace client
 
             option.transform = [](InputState state)
             {
-                return state.element | border |
-                       color(state.focused ? Color::Cyan : Color::White);
+                return state.element | border | color(state.focused ? Color::Cyan : Color::White);
             };
 
             return option;
         }
     }
 
-    MainMenuAction show_main_menu(
-        std::uint64_t client_id,
-        const std::string &server_host,
-        std::uint16_t server_port)
+    MainMenuAction show_main_menu(std::uint64_t client_id, const std::string &server_host, std::uint16_t server_port)
     {
         using namespace ftxui;
 
@@ -93,9 +85,7 @@ namespace client
 
         auto component = CatchEvent(renderer, [&](Event event)
                                     {
-            if (event == Event::Character('q') ||
-                event == Event::Character('Q') ||
-                event == Event::Escape)
+            if (event == Event::Character('q') || event == Event::Character('Q') || event == Event::Escape)
             {
                 selected = static_cast<int>(MainMenuAction::Disconnect);
                 screen.Exit();
@@ -133,15 +123,12 @@ namespace client
         auto screen = ScreenInteractive::Fullscreen();
         auto style = input_style();
 
-        // BUY / SELL: Left and Right change the selector index.
         auto buy = Button(" BUY ", [&]
                           { selected_side = 0; });
         auto sell = Button(" SELL ", [&]
                            { selected_side = 1; });
 
-        auto side_buttons = Container::Horizontal(
-            {buy, sell},
-            &selected_side);
+        auto side_buttons = Container::Horizontal({buy, sell}, &selected_side);
 
         auto side_selector = Renderer(side_buttons, [&]
                                       {
@@ -157,15 +144,12 @@ namespace client
 
             return hbox({buy_view, text("  "), sell_view}); });
 
-        // Input fields.
         auto price_input = Input(&price, "Enter limit price", style);
         auto quantity_input = Input(&quantity, "Enter quantity", style);
         auto order_id_input = Input(&order_id, "Enter order ID", style);
         auto new_price_input = Input(&new_price, "Enter new price", style);
-        auto new_quantity_input = Input(
-            &new_quantity, "Enter new total quantity", style);
+        auto new_quantity_input = Input(&new_quantity, "Enter new total quantity", style);
 
-        // Submit and Back.
         auto submit = Button(" SUBMIT ", [&]
                              {
             bool invalid =
@@ -191,12 +175,10 @@ namespace client
         auto back = Button(" BACK ", [&]
                            { screen.Exit(); });
 
-        // Build fields in navigation order.
         Components fields;
         std::vector<std::string> titles;
 
-        if (action == MainMenuAction::PlaceLimitOrder ||
-            action == MainMenuAction::PlaceMarketOrder)
+        if (action == MainMenuAction::PlaceLimitOrder || action == MainMenuAction::PlaceMarketOrder)
         {
             fields.push_back(side_selector);
             titles.push_back("Order side");
@@ -228,13 +210,11 @@ namespace client
         fields.push_back(submit);
         fields.push_back(back);
 
-        // The selector index lets Tab navigation wrap cyclically.
         auto form = Container::Vertical(fields, &selected_field);
 
-        const std::string title =
-            action == MainMenuAction::PlaceLimitOrder ? "PLACE LIMIT ORDER" : action == MainMenuAction::PlaceMarketOrder ? "PLACE MARKET ORDER"
-                                                                          : action == MainMenuAction::ModifyOrder        ? "MODIFY EXISTING ORDER"
-                                                                                                                         : "CANCEL EXISTING ORDER";
+        const std::string title = (action == MainMenuAction::PlaceLimitOrder) ? "PLACE LIMIT ORDER" : action == MainMenuAction::PlaceMarketOrder ? "PLACE MARKET ORDER"
+                                                                                                  : action == MainMenuAction::ModifyOrder        ? "MODIFY EXISTING ORDER"
+                                                                                                                                                 : "CANCEL EXISTING ORDER";
 
         auto renderer = Renderer(form, [&]
                                  {
@@ -307,9 +287,7 @@ namespace client
         return true;
     }
 
-    void show_messages(
-        const std::string &title,
-        const std::vector<std::string> &messages)
+    void show_messages(const std::string &title, const std::vector<std::string> &messages)
     {
         using namespace ftxui;
 
@@ -398,10 +376,7 @@ namespace client
         screen.Loop(component);
     }
 
-    void show_session_information(
-        std::uint64_t client_id,
-        std::uint64_t next_order_id,
-        std::uint64_t next_request_id)
+    void show_session_information(std::uint64_t client_id, std::uint64_t next_order_id, std::uint64_t next_request_id)
     {
         show_messages("SESSION INFORMATION", {"Client ID: " + std::to_string(client_id),
                                               "Next Order ID: " + std::to_string(next_order_id),
