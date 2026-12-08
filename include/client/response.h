@@ -1,14 +1,11 @@
-
 #ifndef CLIENT_RESPONSE_H
 #define CLIENT_RESPONSE_H
-
 #include <cstdint>
 #include <string>
 #include <variant>
 
 namespace client
 {
-
     struct OrderReport
     {
         std::uint64_t order_id;
@@ -44,7 +41,6 @@ namespace client
     ServerMessage parse_server_message(const std::string &message);
 
     void display_server_message(const ServerMessage &message);
-
 }
 
 #endif

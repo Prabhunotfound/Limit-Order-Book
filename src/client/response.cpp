@@ -1,6 +1,4 @@
-
 #include "client/response.h"
-
 #include <charconv>
 #include <iostream>
 #include <stdexcept>
@@ -8,7 +6,6 @@
 
 namespace client
 {
-
     namespace
     {
 
@@ -20,10 +17,7 @@ namespace client
             while (true)
             {
                 const std::size_t end = message.find(',', start);
-
-                fields.push_back(message.substr(
-                    start,
-                    end == std::string::npos ? end : end - start));
+                fields.push_back(message.substr(start, end == std::string::npos ? end : end - start));
 
                 if (end == std::string::npos)
                     break;
@@ -38,11 +32,7 @@ namespace client
         T parse_number(const std::string &value)
         {
             T result{};
-
-            const auto [end, error] = std::from_chars(
-                value.data(),
-                value.data() + value.size(),
-                result);
+            const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), result);
 
             if (error != std::errc{} || end != value.data() + value.size())
                 throw std::invalid_argument("Invalid numeric field: " + value);
@@ -55,19 +45,16 @@ namespace client
             if (f.size() != 13)
                 throw std::invalid_argument("Invalid REPORT message");
 
-            return {
-                parse_number<std::uint64_t>(f[1]),
-                parse_number<std::uint64_t>(f[2]),
-                parse_number<std::uint64_t>(f[3]),
-                f[4],
-                f[5],
-                parse_number<std::uint64_t>(f[6]),
-                parse_number<std::uint64_t>(f[7]),
-                parse_number<std::uint64_t>(f[8]),
-                f[9],
-                f[10],
-                parse_number<std::uint64_t>(f[11]),
-                f[12]};
+            return {parse_number<std::uint64_t>(f[1]),
+                    parse_number<std::uint64_t>(f[2]),
+                    parse_number<std::uint64_t>(f[3]),
+                    f[4], f[5],
+                    parse_number<std::uint64_t>(f[6]),
+                    parse_number<std::uint64_t>(f[7]),
+                    parse_number<std::uint64_t>(f[8]),
+                    f[9], f[10],
+                    parse_number<std::uint64_t>(f[11]),
+                    f[12]};
         }
 
         TradeNotification parse_trade(const std::vector<std::string> &f)
@@ -75,16 +62,14 @@ namespace client
             if (f.size() != 8)
                 throw std::invalid_argument("Invalid TRADE message");
 
-            return {
-                parse_number<std::uint64_t>(f[1]),
-                parse_number<std::uint32_t>(f[2]),
-                parse_number<std::uint64_t>(f[3]),
-                parse_number<std::uint64_t>(f[4]),
-                parse_number<std::int64_t>(f[5]),
-                parse_number<std::uint64_t>(f[6]),
-                parse_number<std::uint64_t>(f[7])};
+            return {parse_number<std::uint64_t>(f[1]),
+                    parse_number<std::uint32_t>(f[2]),
+                    parse_number<std::uint64_t>(f[3]),
+                    parse_number<std::uint64_t>(f[4]),
+                    parse_number<std::int64_t>(f[5]),
+                    parse_number<std::uint64_t>(f[6]),
+                    parse_number<std::uint64_t>(f[7])};
         }
-
     }
 
     ServerMessage parse_server_message(const std::string &message)
@@ -168,5 +153,4 @@ namespace client
             std::cout << "Quantity : " << trade.executed_quantity << '\n';
         }
     }
-
 }
