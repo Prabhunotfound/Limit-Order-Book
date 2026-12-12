@@ -23,6 +23,8 @@ BUILD ?= debug
 BUILD_DIR := $(BUILD_ROOT)/$(BUILD)
 TARGET := $(BUILD_DIR)/$(APP_NAME)
 CLIENT_TARGET := $(BUILD_DIR)/$(CLIENT_NAME)
+WORKLOAD_TARGET := $(BUILD_DIR)/workload_generator
+WORKLOAD_SOURCE := benchmarks/workload_generator.cpp
 
 # ============================================================
 # Source and Object Files
@@ -82,7 +84,7 @@ TEST_TARGETS := $(patsubst tests/%.cpp,$(BUILD_DIR)/test_%.out,$(TEST_SOURCES))
 # Targets
 # ============================================================
 
-.PHONY: all debug release client run run-client test clean help
+.PHONY: all debug release client workload run run-client test clean help
 
 # Default: build exchange server
 all: $(TARGET)
@@ -118,6 +120,17 @@ $(CLIENT_TARGET): $(CLIENT_OBJECTS)
 	fi
 	$(CXX) $(CLIENT_OBJECTS) $(LDFLAGS) $(CLIENT_LDFLAGS) -o $@
 	@echo "Trading client build successful: $@"
+
+# ============================================================
+# Workload Generator Build
+# ============================================================
+
+workload: $(WORKLOAD_TARGET)
+
+$(WORKLOAD_TARGET): $(WORKLOAD_SOURCE)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< $(LDFLAGS) -o $@
+	@echo "Workload generator build successful: $@"
 
 # ============================================================
 # Compilation
@@ -172,7 +185,7 @@ clean:
 # ============================================================
 
 help:
-	@echo "Mini Electronic Trading Exchange - Build System"
+	@echo "Electronic Trading Exchange - Build System"
 	@echo ""
 	@echo "Targets:"
 	@echo "  all           Build exchange server"
@@ -181,14 +194,8 @@ help:
 	@echo "  client        Build trading client"
 	@echo "  run           Build and run exchange server"
 	@echo "  run-client    Build and run trading client"
+	@echo "  workload      Build TCP workload generator"
 	@echo "  test          Discover, build and run all tests"
 	@echo "  clean         Remove generated build artifacts"
 	@echo "  help          Display available targets"
 	@echo ""
-	@echo "Examples:"
-	@echo "  make"
-	@echo "  make client"
-	@echo "  make run"
-	@echo "  make run-client"
-	@echo "  make test"
-	@echo "  make clean"
