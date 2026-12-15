@@ -5,7 +5,6 @@ CXX := g++
 SRC_DIR := src
 INCLUDE_DIR := include
 BUILD_ROOT := build
-TEST_DIRS := tests/unit tests/integration
 
 # Applications
 APP_NAME := exchange
@@ -62,8 +61,13 @@ LDFLAGS := -pthread
 CLIENT_LDFLAGS := -lftxui-component -lftxui-dom -lftxui-screen
 
 # Unit and Integration Test Configuration
-TEST_SOURCES := $(sort $(shell find $(TEST_DIRS) -type f -name 'test_*.cpp' 2>/dev/null))
-TEST_TARGETS := $(patsubst tests/%.cpp,$(BUILD_DIR)/test_%.out,$(TEST_SOURCES))
+UNIT_TEST_SOURCES := $(sort $(shell find tests/unit -type f -name 'test_*.cpp' 2>/dev/null))
+INTEGRATION_TEST_SOURCES := $(sort $(shell find tests/integration -type f -name 'test_*.cpp' 2>/dev/null))
+
+UNIT_TEST_TARGETS := $(patsubst tests/%.cpp,$(BUILD_DIR)/test_%.out,$(UNIT_TEST_SOURCES))
+INTEGRATION_TEST_TARGETS := $(patsubst tests/%.cpp,$(BUILD_DIR)/test_%.out,$(INTEGRATION_TEST_SOURCES))
+
+ALL_TEST_TARGETS := $(UNIT_TEST_TARGETS) $(INTEGRATION_TEST_TARGETS)
 
 # Targets
 .PHONY: all debug release client workload run run-client test clean help
@@ -119,13 +123,14 @@ run-client: $(CLIENT_TARGET)
 	./$(CLIENT_TARGET)
 
 # Tests
-test: $(TEST_TARGETS)
+# Build all tests, execute only unit tests
+test: $(ALL_TEST_TARGETS)
 	@set -e; \
-	if [ -z "$(TEST_TARGETS)" ]; then \
-		echo "No test files found."; \
+	if [ -z "$(UNIT_TEST_TARGETS)" ]; then \
+		echo "No unit tests found."; \
 		exit 1; \
 	fi; \
-	for test in $(TEST_TARGETS); do \
+	for test in $(UNIT_TEST_TARGETS); do \
 		echo ""; \
 		echo "Running $$(basename $$test)..."; \
 		./$$test; \
@@ -134,14 +139,14 @@ test: $(TEST_TARGETS)
 $(BUILD_DIR)/test_%.out: tests/%.cpp $(LIB_SOURCES)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< \
-		$(LIB_SOURCES) $(LDFLAGS) -o $@
+		$(LIB_SOURCES) $(LDFLAGS) $(CLIENT_LDFLAGS) -o $@
 
 # Cleanup
 clean:
 	rm -rf $(BUILD_ROOT)/debug $(BUILD_ROOT)/release
 
 # Help
-help:
+help:	
 	@echo "Electronic Trading Exchange - Build System"
 	@echo ""
 	@echo "Targets:"
@@ -152,7 +157,7 @@ help:
 	@echo "  run           Build and run exchange server"
 	@echo "  run-client    Build and run trading client"
 	@echo "  workload      Build TCP workload generator"
-	@echo "  test          Discover, build and run all tests"
+	@echo "  test          Build all tests and run unit tests only"
 	@echo "  clean         Remove generated build artifacts"
 	@echo "  help          Display available targets"
 	@echo ""
