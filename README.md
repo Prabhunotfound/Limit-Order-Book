@@ -1,4 +1,4 @@
-# Mini Electronic Trading Exchange
+# Electronic Trading Exchange
 
 A C++20 electronic trading exchange implementing a limit order book, price-time priority matching, and TCP-based client-server communication. It includes an interactive terminal client, multi-client order handling, diagnostic logging, and a workload generator for performance benchmarking.
 
@@ -47,6 +47,15 @@ A C++20 electronic trading exchange implementing a limit order book, price-time 
 - Linux
 - C++20-compatible compiler
 - GNU Make
+
+## Clone the Repo 
+
+```bash 
+
+git clone https://github.com/Prabhunotfound/Trading-Exchange/
+cd Trading-Exchange
+
+```
 
 ## Build and Run
 
