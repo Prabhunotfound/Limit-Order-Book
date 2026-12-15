@@ -1,9 +1,3 @@
-
-# ============================================================
-# Mini Electronic Trading Exchange
-# Build system
-# ============================================================
-
 # Compiler
 CXX := g++
 
@@ -19,16 +13,13 @@ CLIENT_NAME := trading_client
 
 # Build configuration: debug (default) or release
 BUILD ?= debug
-
 BUILD_DIR := $(BUILD_ROOT)/$(BUILD)
 TARGET := $(BUILD_DIR)/$(APP_NAME)
 CLIENT_TARGET := $(BUILD_DIR)/$(CLIENT_NAME)
 WORKLOAD_TARGET := $(BUILD_DIR)/workload_generator
 WORKLOAD_SOURCE := benchmarks/workload_generator.cpp
 
-# ============================================================
 # Source and Object Files
-# ============================================================
 
 # Discover all production source files
 SOURCES := $(sort $(shell find $(SRC_DIR) -type f -name '*.cpp' 2>/dev/null))
@@ -48,10 +39,7 @@ LIB_SOURCES := $(filter-out $(SRC_DIR)/main.cpp $(SRC_DIR)/client/%,$(SOURCES))
 # Generated header dependencies
 DEPENDS := $(sort $(SERVER_OBJECTS:.o=.d) $(CLIENT_OBJECTS:.o=.d))
 
-# ============================================================
 # Compiler and Linker Flags
-# ============================================================
-
 CPPFLAGS := -I$(INCLUDE_DIR) \
             -I$(INCLUDE_DIR)/order-book \
             -I$(INCLUDE_DIR)/network \
@@ -73,17 +61,11 @@ LDFLAGS := -pthread
 # FTXUI libraries: used only by the trading client
 CLIENT_LDFLAGS := -lftxui-component -lftxui-dom -lftxui-screen
 
-# ============================================================
 # Unit and Integration Test Configuration
-# ============================================================
-
 TEST_SOURCES := $(sort $(shell find $(TEST_DIRS) -type f -name 'test_*.cpp' 2>/dev/null))
 TEST_TARGETS := $(patsubst tests/%.cpp,$(BUILD_DIR)/test_%.out,$(TEST_SOURCES))
 
-# ============================================================
 # Targets
-# ============================================================
-
 .PHONY: all debug release client workload run run-client test clean help
 
 # Default: build exchange server
@@ -95,10 +77,7 @@ debug:
 release:
 	$(MAKE) BUILD=release all
 
-# ============================================================
 # Server Build
-# ============================================================
-
 $(TARGET): $(SERVER_OBJECTS)
 	@if [ -z "$(SERVER_SOURCES)" ]; then \
 		echo "Error: No server source files found."; \
@@ -107,12 +86,8 @@ $(TARGET): $(SERVER_OBJECTS)
 	$(CXX) $(SERVER_OBJECTS) $(LDFLAGS) -o $@
 	@echo "Exchange server build successful: $@"
 
-# ============================================================
 # Client Build
-# ============================================================
-
 client: $(CLIENT_TARGET)
-
 $(CLIENT_TARGET): $(CLIENT_OBJECTS)
 	@if [ -z "$(CLIENT_SOURCES)" ]; then \
 		echo "Error: No client source files found."; \
@@ -121,10 +96,7 @@ $(CLIENT_TARGET): $(CLIENT_OBJECTS)
 	$(CXX) $(CLIENT_OBJECTS) $(LDFLAGS) $(CLIENT_LDFLAGS) -o $@
 	@echo "Trading client build successful: $@"
 
-# ============================================================
 # Workload Generator Build
-# ============================================================
-
 workload: $(WORKLOAD_TARGET)
 
 $(WORKLOAD_TARGET): $(WORKLOAD_SOURCE)
@@ -132,30 +104,21 @@ $(WORKLOAD_TARGET): $(WORKLOAD_SOURCE)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< $(LDFLAGS) -o $@
 	@echo "Workload generator build successful: $@"
 
-# ============================================================
 # Compilation
-# ============================================================
-
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 -include $(DEPENDS)
 
-# ============================================================
 # Run Applications
-# ============================================================
-
 run: $(TARGET)
 	./$(TARGET)
 
 run-client: $(CLIENT_TARGET)
 	./$(CLIENT_TARGET)
 
-# ============================================================
 # Tests
-# ============================================================
-
 test: $(TEST_TARGETS)
 	@set -e; \
 	if [ -z "$(TEST_TARGETS)" ]; then \
@@ -173,17 +136,11 @@ $(BUILD_DIR)/test_%.out: tests/%.cpp $(LIB_SOURCES)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< \
 		$(LIB_SOURCES) $(LDFLAGS) -o $@
 
-# ============================================================
 # Cleanup
-# ============================================================
-
 clean:
 	rm -rf $(BUILD_ROOT)/debug $(BUILD_ROOT)/release
 
-# ============================================================
 # Help
-# ============================================================
-
 help:
 	@echo "Electronic Trading Exchange - Build System"
 	@echo ""

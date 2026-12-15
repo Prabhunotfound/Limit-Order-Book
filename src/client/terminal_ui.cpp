@@ -13,7 +13,7 @@ namespace client
 
         Element header()
         {
-            return vbox({text("MINI ELECTRONIC TRADING EXCHANGE") | bold | center,
+            return vbox({text("ELECTRONIC TRADING EXCHANGE") | bold | center,
                          text("TRADING TERMINAL") | dim | center, separator()});
         }
 
