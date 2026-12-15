@@ -2,7 +2,7 @@
 
 ## Introduction
 
-The Mini Electronic Trading Exchange is a standalone electronic exchange implementation built in C++20.
+The Electronic Trading Exchange is a standalone electronic exchange implementation built in C++20.
 
 It provides an order-matching engine, a limit order book, a TCP-based client-server interface, an interactive terminal trading client, configurable logging, and a concurrent workload generator.
 
