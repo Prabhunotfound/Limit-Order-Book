@@ -1,6 +1,6 @@
 # Usage Guide and Demonstration
 
-## 1. Overview
+## Overview
 
 The exchange provides two independent executables:
 
@@ -9,7 +9,7 @@ The exchange provides two independent executables:
 
 The client connects to the server over TCP and supports order submission, modification, cancellation, and execution notifications.
 
-## 2. Starting the Exchange
+## Starting the Exchange
 
 From the project root, build and start the server:
 
@@ -39,7 +39,7 @@ make release
 
 Keep the server terminal running while connecting clients.
 
-## 3. Building and Starting the Trading Client
+## Building and Starting the Trading Client
 
 Build the client separately:
 
@@ -62,7 +62,7 @@ make client BUILD=release
 
 The server and client are separate executables and can run independently.
 
-## 4. Trading Terminal
+## Trading Terminal
 
 The terminal provides the following operations:
 
@@ -80,7 +80,7 @@ Use the arrow keys to navigate and Enter to select an operation. Press `Q` or Es
 
 The terminal displays the assigned client ID and server connection information.
 
-## 5. Two-Client Demonstration
+## Two-Client Demonstration
 
 This demonstration verifies price-time matching and execution-report routing between independent clients.
 

@@ -229,6 +229,15 @@ A five-run matching-only baseline was previously recorded with logging enabled.
 | p99 latency | 15,663.75 µs |
 | Maximum latency | 43,334.30 µs |
 
+Each run reported:
+- 32,000 submitted requests.
+- 32,000 completed requests.
+- 32,000 accepted requests.
+- 0 rejected requests.
+- 16,000 trades.
+- 80,000 executed quantity.
+- 0 failed clients.
+
 ### Resting Workload
 
 One initial resting-only run was recorded.
@@ -242,3 +251,12 @@ One initial resting-only run was recorded.
 | p95 latency | 1,206.17 µs |
 | p99 latency | 1,807.80 µs |
 | Maximum latency | 4,203.77 µs |
+
+The run reported:
+- 32,000 submitted requests.
+- 32,000 completed requests.
+- 32,000 accepted requests.
+- 0 rejected requests.
+- 0 trades.
+- 0 executed quantity.
+- 0 failed clients.
